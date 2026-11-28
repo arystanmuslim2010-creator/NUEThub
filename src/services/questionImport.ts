@@ -9,14 +9,14 @@ export const questionImportColumns = [
 ] as const;
 const richColumns = new Set<string>(["prompt_blocks", "option_blocks", "explanation_blocks", "rights_confirmed"]);
 
-function csvRows(text: string) {
+function csvRows(text: string, maxColumns: number = questionImportColumns.length) {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let state: "plain" | "quoted" | "closed" = "plain";
   function pushField() {
     row.push(field);
-    if (row.length > questionImportColumns.length) throw new Error("The CSV has too many columns.");
+    if (row.length > maxColumns) throw new Error("The CSV has too many columns.");
     field = "";
     state = "plain";
   }
@@ -50,8 +50,7 @@ function csvRows(text: string) {
   return rows;
 }
 
-function parseCsv(text: string): Json[] {
-  const [header, ...rows] = csvRows(text);
+function parseCsvData(header: string[], rows: string[][]): Json[] {
   if (!header || header.length !== questionImportColumns.length || new Set(header).size !== header.length ||
     questionImportColumns.some((key) => !header.includes(key))) {
     throw new Error("Use the question import CSV columns shown in the template.");
@@ -107,7 +106,10 @@ export async function parseQuestionImport(file: File): Promise<Json[]> {
   if (file.size === 0 || file.size > maxSize) throw new Error("Choose a CSV or JSON file up to 10 MiB.");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
   let rows: Json[];
-  if (file.name.toLowerCase().endsWith(".csv")) rows = parseCsv(text);
+  if (file.name.toLowerCase().endsWith(".csv")) {
+    const [header, ...values] = csvRows(text);
+    rows = parseCsvData(header, values);
+  }
   else if (file.name.toLowerCase().endsWith(".json")) {
     let payload: Json;
     try { payload = JSON.parse(text); }
@@ -124,4 +126,41 @@ export async function parseQuestionImport(file: File): Promise<Json[]> {
   } else throw new Error("Choose a CSV or JSON file.");
   if (rows.length < 1 || rows.length > maxRows) throw new Error("Import one to 500 questions at a time.");
   return rows;
+}
+
+type MockSection = { code: "math" | "ctps"; duration: number };
+export async function parseMockSections(file: File, sections: MockSection[]) {
+  if (file.size === 0 || file.size > maxSize) throw new Error("Choose a CSV or JSON file up to 10 MiB.");
+  const text = new TextDecoder("utf-8",{ fatal: true }).decode(await file.arrayBuffer());
+  if (file.name.toLowerCase().endsWith(".csv")) {
+    const [header,...values] = csvRows(text,questionImportColumns.length + 1);
+    const code = header?.indexOf("section_code") ?? -1;
+    if (code < 0 || header.lastIndexOf("section_code") !== code) throw new Error("Add a section_code column to the question CSV.");
+    const groups: Record<string,string[][]> = Object.fromEntries(sections.map((section) => [section.code,[]]));
+    for (const row of values) {
+      if (!Object.hasOwn(groups,row[code])) throw new Error("A CSV row has an unsupported section code.");
+      groups[row[code]].push(row.filter((_,index) => index !== code));
+    }
+    return sections.map((section) => ({ code: section.code,duration_seconds: section.duration,
+      rows: parseCsvData(header.filter((_,index) => index !== code),groups[section.code]) }));
+  }
+  if (!file.name.toLowerCase().endsWith(".json")) throw new Error("Choose a CSV or JSON file.");
+  let payload: Record<string,Json>;
+  try { payload = contentFields(JSON.parse(text)); }
+  catch { throw new Error("The JSON file is invalid."); }
+  if (!Array.isArray(payload.sections) || payload.sections.length !== sections.length) {
+    throw new Error("Provide each section in the published format order.");
+  }
+  if (payload.image_aliases !== undefined &&
+    (typeof payload.image_aliases !== "object" || payload.image_aliases === null || Array.isArray(payload.image_aliases))) {
+    throw new Error("Image aliases must map names to uploaded asset IDs.");
+  }
+  return payload.sections.map((value) => {
+    const entry = contentFields(value);
+    if (typeof entry.code !== "string" || typeof entry.duration_seconds !== "number" || !Array.isArray(entry.rows)) {
+      throw new Error("Each section needs its code, duration_seconds and ordered rows.");
+    }
+    return { code: entry.code,duration_seconds: entry.duration_seconds,
+      rows: resolveImageAliases(entry.rows,contentFields(payload.image_aliases)) };
+  });
 }

@@ -129,16 +129,19 @@ npm exec -- supabase db reset --no-seed
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T27 | Versioned exam formats/papers/sections and reserved question ownership | Official-style full 2×30/3600s as config, one-section modes, draft/preview/publish | Ожидает |
-| T28 | Manual mock builder and import | Add/edit/reorder sections and questions, validate order/count/classification; invalid manifests rejected, no mock questions in Bank | Ожидает |
-| T29 | Start full/section/custom attempt | Pin all, current-section only, entitlement/preview lifetime quota atomic, one active; custom premium Bank-only | Ожидает |
-| T30 | Server timing and reconciliation | DB time, deadline, bounded between/auto-start, no offline grace, disconnected expiry logic, immutable completed sections | Ожидает |
-| T31 | Autosave selection/clear/flag/position and resume | Revision conflict and idempotency, lost response, cross-tab, reconnect, no keys/correctness | Ожидает |
-| T32 | Submit/finish/result/review | Atomic duplicate/race handling, raw per section, blank incorrect, only complete release, abandoned no keys, correction audit | Ожидает |
-| T33 | Frontend timers, lock/unsaved states and history | Existing Mock screens preserved; user sees real pending/saved, countdown from server, review/filter, raw score | Ожидает |
-| T34 | Integration and performance | 60-item full two-section accelerated test (config fixture), real 120 min config validated, timestamp boundaries, paid expiry lease, 390/1440 UI | Ожидает |
+| T27 | Versioned exam formats/papers/sections and reserved question ownership | Official-style full 2×30/3600s as config, one-section modes, draft/preview/publish | Пройдено. Формат v1 и отдельное владение вопросами проверены SQL и на staging. |
+| T28 | Manual mock builder and import | Add/edit/reorder sections and questions, validate order/count/classification; invalid manifests rejected, no mock questions in Bank | Пройдено. Проверены ручной редактор, импорт 60 строк, повтор импорта и MFA при публикации. |
+| T29 | Start full/section/custom attempt | Pin all, current-section only, entitlement/preview lifetime quota atomic, one active; custom premium Bank-only | Пройдено. Проверены Free Preview, доступ Premium, область Bank и закрепление версий. |
+| T30 | Server timing and reconciliation | DB time, deadline, bounded between/auto-start, no offline grace, disconnected expiry logic, immutable completed sections | Пройдено. SQL подтвердил закрытие без клиента. В NUEThub-staging минутный запуск планировщика завершился успешно и недоступен клиентской роли. |
+| T31 | Autosave selection/clear/flag/position and resume | Revision conflict and idempotency, lost response, cross-tab, reconnect, no keys/correctness | Пройдено. Дедлайн и подтверждённые данные сохраняются на втором устройстве. Конкурентная запись проверена. |
+| T32 | Submit/finish/result/review | Atomic duplicate/race handling, raw per section, blank incorrect, only complete release, abandoned no keys, correction audit | Пройдено. Повторное завершение возвращает один результат. До завершения ключи закрыты. |
+| T33 | Frontend timers, lock/unsaved states and history | Existing Mock screens preserved; user sees real pending/saved, countdown from server, review/filter, raw score | Пройдено в Chromium при 1440/390 px. |
+| T34 | Integration and performance | 60-item full two-section accelerated test (config fixture), real 120 min config validated, timestamp boundaries, paid expiry lease, 390/1440 UI | Пройдено. Локальный итог 2/60, staging 1/60. Активная сессия переживает истечение Premium в рамках lease. |
 
-**Gate M4:** full real mock on isolated staging, reload and two devices cannot reset timer, exact raw scores, no answer leakage.
+**Gate M4 пройден.** Полный тест на изолированном staging дал 1/60. Перезагрузка и второй клиент сохранили дедлайн, ключи открылись только в завершённом обзоре.
+
+- Семь миграций M4 применены только к `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`). Функция `question-assets` проверяет область текущей секции или завершённого обзора. Тестовая работа заархивирована, временные права отозваны.
+- Node 24.22.3. SQL 268/268, Vitest 28/28, typecheck и production build прошли. Доказательства сохранены локально в `coverage/m4` (`pgTAP-cron.txt`, `browser.json`, `staging-exam.json`, `staging-migration.txt`, `staging-cron.txt` и снимки экранов). Скрипты повторения входят в репозиторий.
 
 ## M5 — Vocabulary, Dashboard, Analytics (T35–T40)
 

@@ -10,6 +10,8 @@ const BankWorkspace = lazy(async () => ({ default: (await import("../features/Ba
 const StaffBankWorkspace = lazy(async () => ({ default: (await import("../features/StaffBankWorkspace")).StaffBankWorkspace }));
 const PathWorkspace = lazy(async () => ({ default: (await import("../features/PathWorkspace")).PathWorkspace }));
 const StaffPathWorkspace = lazy(async () => ({ default: (await import("../features/StaffPathWorkspace")).StaffPathWorkspace }));
+const MockWorkspace = lazy(async () => ({ default: (await import("../features/MockWorkspace")).MockWorkspace }));
+const StaffMockWorkspace = lazy(async () => ({ default: (await import("../features/StaffMockWorkspace")).StaffMockWorkspace }));
 
 const students: [Page, string][] = [
   ["dashboard", "Dashboard"],
@@ -114,6 +116,8 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
             {practiceEntry ? <BankWorkspace entry={practiceEntry} onReturn={() => setPracticeEntry(null)} /> :
               <PathWorkspace onPractice={setPracticeEntry} />}
           </Suspense>
+        ) : active === "mocks" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Mock Tests…</p>}><MockWorkspace /></Suspense>
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
@@ -125,6 +129,8 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
                   </Suspense>
                 : admin && active === "path" ? (
                   <Suspense fallback={<p role="status">Loading stages…</p>}><StaffPathWorkspace publisher={publisher} /></Suspense>
+                ) : admin && active === "mocks" ? (
+                  <Suspense fallback={<p role="status">Loading mock papers…</p>}><StaffMockWorkspace publisher={publisher} /></Suspense>
                 ) : <section className="card"><p role="status">This section is not available yet.</p></section>}
           </div>
         )}

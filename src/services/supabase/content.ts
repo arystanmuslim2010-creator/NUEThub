@@ -90,3 +90,8 @@ export function practiceQuestionAssetUrl(assetId: string, sessionId: string, ite
   purpose: "prompt" | "option" | "explanation", signal?: AbortSignal) {
   return questionAssetUrl({ scope: "practice", asset_id: assetId, session_id: sessionId, item_id: itemId, purpose }, signal);
 }
+
+export function examQuestionAssetUrl(assetId: string, attemptId: string, itemId: string,
+  purpose: "prompt" | "option" | "explanation", signal?: AbortSignal) {
+  return questionAssetUrl({ scope: "exam", asset_id: assetId, attempt_id: attemptId, item_id: itemId, purpose }, signal);
+}

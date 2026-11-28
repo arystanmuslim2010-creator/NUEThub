@@ -100,6 +100,12 @@ async function read(request: Request, settings: Config, bearer: string, headers:
       !["prompt", "option", "explanation"].includes(input.purpose)) return failure("VALIDATION_ERROR", headers);
     location = await rpc(settings, "practice_asset_location", { asset_id: input.asset_id,
       session_id: input.session_id, item_id: input.item_id, purpose: input.purpose }, bearer);
+  } else if (input.scope === "exam") {
+    if (typeof input.attempt_id !== "string" || !uuid.test(input.attempt_id) ||
+      typeof input.item_id !== "string" || !uuid.test(input.item_id) ||
+      !["prompt", "option", "explanation"].includes(input.purpose)) return failure("VALIDATION_ERROR", headers);
+    location = await rpc(settings, "exam_asset_location", { asset_id: input.asset_id,
+      attempt_id: input.attempt_id, item_id: input.item_id, purpose: input.purpose }, bearer);
   } else {
     if (input.scope !== undefined || (input.revision_id !== null &&
       (typeof input.revision_id !== "string" || !uuid.test(input.revision_id)))) return failure("VALIDATION_ERROR", headers);

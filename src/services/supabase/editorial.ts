@@ -53,6 +53,7 @@ export interface EditorialQuestion {
   status: typeof archiveStatuses[number];
   difficulty: EditorialDraft["difficulty"];
   tier: EditorialDraft["access_tier"];
+  sectionCode: "math" | "ctps" | null;
 }
 
 export type QuestionScope = { owner_kind: "bank" }
@@ -71,7 +72,8 @@ export async function getEditorialQuestions(scope: QuestionScope, archive: boole
         revision: integer(row.revision), subjectId: id(row.subject_id), topicId: row.topic_id === null ? null : id(row.topic_id),
         draftRevisionId: row.draft_revision_id === null ? null : id(row.draft_revision_id),
         liveRevisionId: row.live_revision_id === null ? null : id(row.live_revision_id),
-        status: oneOf(row.status, archiveStatuses), difficulty: oneOf(row.difficulty, difficulties), tier: oneOf(row.access_tier, tiers) };
+        status: oneOf(row.status, archiveStatuses), difficulty: oneOf(row.difficulty, difficulties), tier: oneOf(row.access_tier, tiers),
+        sectionCode: row.mock_section_code === null ? null : oneOf(row.mock_section_code, ["math", "ctps"] as const) };
     }),
     next: result.next_cursor === null ? null : id(result.next_cursor),
   };
@@ -88,6 +90,10 @@ export async function getEditorialTaxonomy(signal?: AbortSignal) {
       const row = contentFields(value);
       return { id: id(row.id), title: string(row.title), subjectId: id(row.subject_id),
         active: row.status === "active" };
+    }),
+    formats: list(result.formats, (value) => {
+      const row = contentFields(value);
+      return { id: id(row.id), title: string(row.title), status: string(row.status) };
     }),
   };
 }

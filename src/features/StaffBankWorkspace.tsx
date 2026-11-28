@@ -136,7 +136,8 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   const blocked = busy || loading;
   const subjects = taxonomy?.subjects ?? [];
   const topics = taxonomy?.topics ?? [];
-  const rows = (page?.items ?? []).filter((row) => !filter || [row.id, row.number?.toString(),
+  const rows = (page?.items ?? []).filter((row) => scope.owner_kind !== "mock" || scope.mock_section_code === row.sectionCode)
+    .filter((row) => !filter || [row.id, row.number?.toString(),
     subjects.find((item) => item.id === row.subjectId)?.title,
     topics.find((item) => item.id === row.topicId)?.title].some((value) => value?.toLowerCase().includes(filter)));
 

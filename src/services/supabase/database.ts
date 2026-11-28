@@ -11,7 +11,10 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "abandon_practice":
+            "abandon_mock":
+{ Args: { "attempt_id": string,"expected_revision": number,"request_id": string }; Returns: Json
+                           },
+"abandon_practice":
 { Args: { "expected_revision": number,"request_id": string,"session_id": string }; Returns: Json
                            },
 "accept_policy":
@@ -26,6 +29,9 @@ export type Database = {
 "admin_archive":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_archive_mock":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
 "admin_asset_location":
 { Args: { "asset_id": string,"revision_id": string }; Returns: Json
                            },
@@ -33,6 +39,9 @@ export type Database = {
 { Args: { "enabled": boolean,"expected_revision": number,"reason": string,"request_id": string,"role_name": string,"target": string }; Returns: Json
                            },
 "admin_commit_import":
+{ Args: { "batch_id": string,"manifest_hash": string,"request_id": string }; Returns: Json
+                           },
+"admin_commit_mock_import":
 { Args: { "batch_id": string,"manifest_hash": string,"request_id": string }; Returns: Json
                            },
 "admin_copy_question":
@@ -56,7 +65,16 @@ export type Database = {
 "admin_media_access":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_mock_list":
+{ Args: { "after_id"?: string,"page_size"?: number }; Returns: Json
+                           },
+"admin_mock_preview":
+{ Args: { "paper_id": string,"version_id"?: string }; Returns: Json
+                           },
 "admin_publish":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_publish_mock":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
 "admin_publish_path":
@@ -74,6 +92,9 @@ export type Database = {
 "admin_restore":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_review_mock":
+{ Args: { "expected_revision": number,"operation"?: string,"paper_id": string,"reason": string }; Returns: Json
+                           },
 "admin_review_path":
 { Args: { "expected_revision": number,"ordered_stage_ids": (string)[],"path_id": string,"reason": string }; Returns: Json
                            },
@@ -82,6 +103,9 @@ export type Database = {
                            },
 "admin_revoke_grant":
 { Args: { "grant_id": string,"reason": string,"request_id": string }; Returns: Json
+                           },
+"admin_save_mock":
+{ Args: { "access_tier": string,"description": string,"difficulty": string,"expected_revision": number,"format_id": string,"kind": string,"paper_id"?: string,"preview_enabled": boolean,"request_id": string,"sections": Json,"title": string }; Returns: Json
                            },
 "admin_save_path":
 { Args: { "expected_revision": number,"path_id"?: string,"request_id": string,"subject_id": string,"title": string }; Returns: Json
@@ -100,6 +124,9 @@ export type Database = {
                            },
 "admin_stage_list":
 { Args: { "path_id"?: string }; Returns: Json
+                           },
+"admin_stage_mock_import":
+{ Args: { "definition": Json,"expected_revision": number,"paper_id": string,"request_id": string }; Returns: Json
                            },
 "admin_taxonomy_list":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -128,6 +155,12 @@ export type Database = {
 "check_practice_answer":
 { Args: { "expected_item_revision": number,"item_id": string,"question_revision_id": string,"request_id": string,"selected_option_id": string,"session_id": string }; Returns: Json
                            },
+"exam_asset_location":
+{ Args: { "asset_id": string,"attempt_id": string,"item_id": string,"purpose": string }; Returns: Json
+                           },
+"finalize_mock":
+{ Args: { "attempt_id": string,"confirm_unanswered": boolean,"request_id": string }; Returns: Json
+                           },
 "finish_practice":
 { Args: { "accept_unanswered": boolean,"expected_revision": number,"request_id": string,"session_id": string }; Returns: Json
                            },
@@ -140,8 +173,20 @@ export type Database = {
 "get_me":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_mock_result":
+{ Args: { "attempt_id": string }; Returns: Json
+                           },
+"get_mock_review":
+{ Args: { "after_index"?: number,"attempt_id": string,"filter"?: string,"page_size"?: number }; Returns: Json
+                           },
 "get_path":
 { Args: { "subject_id": string }; Returns: Json
+                           },
+"list_mocks":
+{ Args: { "after_id"?: string,"kind_filter"?: string,"page_size"?: number }; Returns: Json
+                           },
+"mock_history":
+{ Args: { "before_id"?: string,"before_time"?: string,"kind"?: string,"page_size"?: number }; Returns: Json
                            },
 "practice_asset_location":
 { Args: { "asset_id": string,"item_id": string,"purpose": string,"session_id": string }; Returns: Json
@@ -164,8 +209,14 @@ export type Database = {
 "request_export":
 { Args: { "request_id": string }; Returns: Json
                            },
+"resume_mock":
+{ Args: { "attempt_id"?: string }; Returns: Json
+                           },
 "resume_practice":
 { Args: { "session_id"?: string }; Returns: Json
+                           },
+"save_exam_answer":
+{ Args: { "attempt_id": string,"expected_item_revision": number,"item_id": string,"option_id": string,"request_id": string,"section_id": string }; Returns: Json
                            },
 "save_practice_draft":
 { Args: { "expected_revision": number,"item_id": string,"request_id": string,"selected_option_id": string,"session_id": string }; Returns: Json
@@ -176,11 +227,29 @@ export type Database = {
 "set_bookmark":
 { Args: { "desired": boolean,"question_id": string,"request_id": string }; Returns: Json
                            },
+"set_exam_flag":
+{ Args: { "attempt_id": string,"expected_item_revision": number,"flagged": boolean,"item_id": string,"request_id": string,"section_id": string }; Returns: Json
+                           },
+"set_exam_position":
+{ Args: { "attempt_id": string,"expected_section_revision": number,"position": number,"request_id": string,"section_id": string }; Returns: Json
+                           },
 "set_practice_position":
 { Args: { "expected_revision": number,"position": number,"request_id": string,"session_id": string }; Returns: Json
                            },
+"start_custom_mock":
+{ Args: { "count": number,"difficulty"?: string,"duration_seconds": number,"request_id": string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
+                           },
+"start_mock":
+{ Args: { "paper_id": string,"request_id": string }; Returns: Json
+                           },
+"start_next_section":
+{ Args: { "attempt_id": string,"expected_revision": number,"request_id": string }; Returns: Json
+                           },
 "start_practice":
 { Args: { "accept_smaller_count"?: number,"bank_status"?: string,"bookmarked_only"?: boolean,"desired_count"?: number,"difficulty"?: string,"exact_bank_number"?: number,"mode": string,"ordered_question_ids"?: (string)[],"replace_open_session_id"?: string,"request_id": string,"search_text"?: string,"stage_id"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
+                           },
+"submit_exam_section":
+{ Args: { "attempt_id": string,"expected_section_revision": number,"request_id": string,"section_id": string }; Returns: Json
                            },
 "test_billing_offer":
 { Args: Record<PropertyKey, never>; Returns: Json
