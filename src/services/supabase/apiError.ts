@@ -1,0 +1,45 @@
+export type ApiErrorCode =
+  | "UNAUTHENTICATED" | "EMAIL_UNVERIFIED" | "ACCOUNT_SUSPENDED" | "PERMISSION_DENIED"
+  | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS"
+  | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
+  | "MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
+
+const messages: Record<ApiErrorCode, string> = {
+  UNAUTHENTICATED: "Sign in again to continue.",
+  EMAIL_UNVERIFIED: "Confirm your email to continue.",
+  ACCOUNT_SUSPENDED: "This account cannot access the workspace.",
+  PERMISSION_DENIED: "You do not have permission to do that.",
+  PLAN_REQUIRED: "Your plan does not include this feature.",
+  NOT_FOUND: "That record is unavailable.",
+  QUOTA_EXCEEDED: "You have reached the limit for this feature.",
+  TOO_MANY_REQUESTS: "Too many requests. Wait before trying again.",
+  REVISION_CONFLICT: "This record changed elsewhere. Reload it before saving again.",
+  IDEMPOTENCY_CONFLICT: "This request was already used with different information.",
+  VALIDATION_ERROR: "Check the submitted values and try again.",
+  MFA_REQUIRED: "Complete recent verification to continue.",
+  PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
+  TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",
+};
+
+export class ApiError extends Error {
+  constructor(readonly code: ApiErrorCode) {
+    super(messages[code]);
+  }
+
+  get retryable() {
+    return this.code === "TEMPORARY_UNAVAILABLE" || this.code === "TOO_MANY_REQUESTS";
+  }
+}
+
+export function normalizeApiError(code: unknown) {
+  return new ApiError(
+    typeof code === "string" && Object.hasOwn(messages, code) ? code as ApiErrorCode : "TEMPORARY_UNAVAILABLE",
+  );
+}
+
+export function transportApiError(status: number) {
+  if (status === 401) return new ApiError("UNAUTHENTICATED");
+  if (status === 403) return new ApiError("PERMISSION_DENIED");
+  if (status === 429) return new ApiError("TOO_MANY_REQUESTS");
+  return new ApiError("TEMPORARY_UNAVAILABLE");
+}

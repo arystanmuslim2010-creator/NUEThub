@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { App } from "./App";
 import { Landing } from "../landing/Landing";
-import { go } from "./navigation";
+import { WorkspaceEntry } from "./WorkspaceEntry";
 import type { Page } from "../domain/types";
 
 /** Marketing and application are separate React surfaces; the workspace is not redesigned. */
 function workspaceLocation() {
   return (
     window.location.hash === "#workspace" ||
-    window.location.pathname === "/workspace"
+    window.location.pathname === "/workspace" ||
+    window.location.pathname.startsWith("/workspace/")
   );
 }
 export function Root() {
   const [workspace, setWorkspace] = useState(workspaceLocation);
+  const [requestedPage, setRequestedPage] = useState<Page>();
   useEffect(() => {
     const sync = () => setWorkspace(workspaceLocation());
     window.addEventListener("hashchange", sync);
@@ -30,9 +31,11 @@ export function Root() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [workspace]);
   function openWorkspace(page?: Page) {
-    if (page) go(page);
+    setRequestedPage(page);
     if (!workspaceLocation()) window.location.hash = "workspace";
     setWorkspace(true);
   }
-  return workspace ? <App /> : <Landing onOpenWorkspace={openWorkspace} />;
+  return workspace
+    ? <WorkspaceEntry initialPage={requestedPage} />
+    : <Landing onOpenWorkspace={openWorkspace} />;
 }

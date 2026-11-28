@@ -9,7 +9,7 @@
 | T01 | Исходный baseline | Чистый npm ci, typecheck, 19 тестов, build. Chromium 1440/768/390, сравнение с reference, пять сцен, обратный скролл | Команды пройдены в чистой копии на Node 24.22.3. Chromium baseline пройден на всех трёх ширинах |
 | T02 | Инвентаризация AXIOM | Проверенная ревизия, пути, RPC, зависимости/ограничения, review grants | Выполнено статически на 8bc181e. Изолированная DB-валидация адаптированных SQL запланирована в соответствующих этапах |
 | T03 | Порядок migrations и DTO | Новая последовательность без legacy course/lesson, приватные ключи, роли, quota/leases и покрытия тестами | План 001–013 утверждён |
-| T04 | Ledger и repeatable local/CI scaffolding | Журнал, безопасный .env.example, воспроизводимый dev, локальный Supabase и CI checks без production secrets | Локальные проверки пройдены. Открыт hosted-прогон GitHub Actions на ветке NUEThub |
+| T04 | Ledger и repeatable local/CI scaffolding | Журнал, безопасный .env.example, воспроизводимый dev, локальный Supabase и CI checks без production secrets | Пройдено локально и на GitHub Actions. Коммит M0 `7364aba` |
 | T05 | Границы beta и launch | D01–D10 сохранены, P01–P21 конфигурируемые, L01–L08 обозначены, платежи по отдельному разрешению | Утверждены диапазон 1–10000 bps, lifetime mock preview на аккаунт, free Vocabulary 5 минут и Premium 5/10. Для M1 заданы TEST billing и начальный recent MFA 10 минут |
 
 Правило перехода M0 → M1 — пройти T04. Для staging разрешён существующий отдельный проект NUEThub в Supabase после проверки его идентификатора. Готовность коммерческого запуска оценивается отдельно по L01–L08.
@@ -29,7 +29,7 @@
 - Финальный конфиг запустил локальные DB, Auth, Storage, Realtime, Kong, Mailpit и Studio. Два последовательных `db reset --no-seed` с явно заданной рабочей папкой сообщили цель `local 127.0.0.1:55422`. В каждом прогоне контрольная таблица с записью 42 исчезла, `auth.users` и `storage.buckets` восстановились, число пользователей и таблиц `public` вернулось к нулю. PostgreSQL 17.12. После проверки остановлен только `nuethub-local`. Удалённых reset не было.
 - Чистый Windows x64 `npm ci` по окончательному lockfile установил 94 пакета и воспроизвёл CLI 3.4.0. Финальный `typecheck`, `npm test` (19/19) и `npm run build` прошли. Имена CSS/JS артефактов совпали с корневым M0 baseline. Исходники фронтенда и тестов совпадают с базовой ревизией.
 - `actionlint 1.7.12` проверил `.github/workflows/frontend-baseline.yml`. `Gitleaks 8.30.1` проверил историю и локальный набор файлов. Контрольный архив с синтетическим токеном завершился кодом 1 и скрытым значением. Проверены контрольные суммы бинарников Windows и Linux-архива Gitleaks для CI. Workflow выполняет redacted scan истории и снапшота перед чистой установкой, typecheck, тестами и сборкой.
-- Hosted GitHub Actions ожидает публикации проверяемой ветки и запуска `Frontend baseline` на pull request. Локальный lint и команды job прошли отдельно от hosted runner. Ветка и pull request в origin не создавались. [GitHub Actions events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+- Hosted GitHub Actions для `7364aba936d808bd63261024b202b1225b7d0ff0` прошёл полностью. Secret scan, npm ci, typecheck, тесты и production build завершились успешно. [PR #1](https://github.com/arystanmuslim2010-creator/NUEThub/pull/1) · [Прогон 46170604565](https://github.com/arystanmuslim2010-creator/NUEThub/actions/runs/46170604565)
 
 Воспроизведение локального запуска из PowerShell после переключения на Node 24.22.3 и включения Docker Desktop:
 
@@ -47,22 +47,31 @@ npm exec -- supabase db reset --no-seed
 
 Файлы T04 — `.node-version`, `package.json`, `package-lock.json`, `README.md`, `.gitignore`, `.github/workflows/frontend-baseline.yml`, `supabase/config.toml` и этот журнал. Публичные env placeholders находятся в `.env.example`. SQL-миграции начнутся в T06.
 
-Для hosted-проверки опубликовать эти изменения вместе с материалами M0 в отдельной ветке `codex/t04` в существующем репозитории NUEThub. Открыть обычный pull request `codex/t04 → main`. В разделе Checks должен пройти `Frontend baseline / frontend`, включая `Scan Git history and checked-out files for secrets`. Для T04 достаточно ссылки на успешный run с ожидаемым commit SHA. Merge и подключение NUEThub-staging в этой проверке не требуются.
+Для staging подтверждён единственный проект с точным именем `NUEThub-staging` и ref `zugrtquwhgtmksbcmnzd` (eu-west-1, ACTIVE_HEALTHY) через read-only inventory авторизованного Supabase CLI. Операции M1 сначала проверяются локально.
 
 ## M1 — Foundation, Auth, Freemium (T06–T13)
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T06 | Dev DB schemas, accounts, profiles, roles, consent, status | Clean migration reset, verified user bootstrap idempotent, RLS/grants tests anon/A/B/staff; no role escalation | Ожидает |
-| T07 | Supabase Google OAuth via configured staging client, email signup/password verification/reset | Full redirect/login/account linking test on real isolated staging; invalid callback/reset, signout/expired JWT; no production branding unless approved | Ожидает |
-| T08 | Auth guard, session/account caches, profile UI, real role switching | Direct protected route blocked; verified login restores data; admin nav only staff; logout clears private cache; landing public during outage | Ожидает |
-| T09 | Plan features/offers, quota counters, grant/lease helpers | Free vs premium verified on DB clock, paid expiry, feature gating, atomically reserved quota concurrency test | Ожидает |
-| T10 | Typed API adapter and error/async framework | Tests for idempotency, expected revision, 401/403/429, actor change, proper loading/retry/empty; no fallback demo data | Ожидает |
-| T11 | Billing provider abstraction + verified sandbox driver, checkout/event/state DB | Synthetic signed/duplicate/invalid/out-of-order events tested; checkout pending no access; provider not assumed; test driver impossible prod | Ожидает |
-| T12 | Upgrade/paywall + billing/profile/settings views styled consistently | User sees usage/reset/lock; plan flow in TEST not actual charges; no fake pricing; expiry retains history | Ожидает |
-| T13 | Admin restricted grant, audit, account export/delete request skeleton | Owner/MFA required for privilege or manual grant, audited; export/deletion worker gated on approved policy | Ожидает |
+| T06 | Dev DB schemas, accounts, profiles, roles, consent, status | Clean migration reset, verified user bootstrap idempotent, RLS/grants tests anon/A/B/staff; no role escalation | Чистый reset, 17/17 pgTAP, анонимный отказ и bootstrap через локальное HTTP API прошли |
+| T07 | Supabase Google OAuth via configured staging client, email signup/password verification/reset | Full redirect/login/account linking test on real isolated staging; invalid callback/reset, signout/expired JWT; no production branding unless approved | Локально пройдено. Владелец включил Google, staging вернул ожидаемый Google redirect. Открыты обратный callback после реального входа, почта и проверка идентичности на staging |
+| T08 | Auth guard, session/account caches, profile UI, real role switching | Direct protected route blocked; verified login restores data; admin nav only staff; logout clears private cache; landing public during outage | Локальный Chromium и HTTP-проверки прошли, анонимный RPC на staging отклонён |
+| T09 | Plan features/offers, quota counters, grant/lease helpers | Free vs premium verified on DB clock, paid expiry, feature gating, atomically reserved quota concurrency test | Локально прошли expiry, lifetime mock, сервисный день и гонка PostgreSQL: 1 успех на 12 запросов при одном доступном слоте |
+| T10 | Typed API adapter and error/async framework | Tests for idempotency, expected revision, 401/403/429, actor change, proper loading/retry/empty; no fallback demo data | Прошли контракт ответа, 401/403/429, смена actor, optimistic revision, повтор request ID и сборочный scan |
+| T11 | Billing provider abstraction + verified sandbox driver, checkout/event/state DB | Synthetic signed/duplicate/invalid/out-of-order events tested; checkout pending no access; provider not assumed; test driver impossible prod | Локальный Edge-тест прошёл через подпись, association, повтор, порядок событий, выдачу и возврат TEST доступа |
+| T12 | Upgrade/paywall + billing/profile/settings views styled consistently | User sees usage/reset/lock; plan flow in TEST not actual charges; no fake pricing; expiry retains history | Локальный Profile проверен в Chromium, серверный TEST checkout и статус в Edge-тесте. Публичные предложения staging пусты |
+| T13 | Admin restricted grant, audit, account export/delete request skeleton | Owner/MFA required for privilege or manual grant, audited; export/deletion worker gated on approved policy | pgTAP и настоящая TOTP-челлендж проверка локально прошли. 10 минут по серверной записи, AAL1 и устаревшая AAL2 отклонены, проверены last owner, audit и retention |
 
 **Gate M1:** cross-user/role/plan grants protected, quota race tests pass, real isolated OAuth + Email verification works. M1 may remain staging-only pending consent/SMTP config.
+
+### Доказательства M1
+
+- `nuethub-local`, PostgreSQL 17.12. Чистый reset применил пять миграций 20261128173500–20261128181500. `supabase test db` — 45/45 pgTAP. Генерируемые типы обновлены из `nuet_api`.
+- `npm run test:auth` использует только локальные 55421/55424 и проверенный контейнер 55422. Прошли регистрация с подтверждением, PKCE, bootstrap, logout и password recovery. Из двух одновременных profile patch один прошёл. Из 12 параллельных попыток занять последний слот квоты прошла одна. Режим `NUETHUB_TEST_LOCAL_MFA=1` проверил настоящий Auth TOTP и grant/revoke через RPC. `NUETHUB_TEST_PUBLISHABLE_KEY` передаётся только процессу теста.
+- Edge Functions проверены с одноразовым локальным HMAC через `supabase functions serve --env-file` и `NUETHUB_TEST_BILLING_MODE=local`. Тест покрыл pending, неподписанное событие, неподходящую сумму, параллельный повтор, конфликт тела, более старое событие, выдачу и возврат доступа. TEST разрешение в базе после прогона выключено. В staging функции и TEST fixture не развёртывались.
+- Node 24.22.3, typecheck, 22/22 Vitest и production build прошли. Скан bundle не обнаружил demo storage, demo admin или серверных ключей. Chromium 158.0.8127.37 на 1440 и 390 px проверил вход с локальной почтой, семь вкладок студента, отсутствие admin для студента, сохранение профиля между браузерными сессиями, тёмную тему и очистку данных при выходе. Скриншоты в `coverage/m1/screenshots.zip`.
+- Staging `zugrtquwhgtmksbcmnzd` получил пять миграций через проверенный dry run и push без seed/reset. Настроены только `nuet_api` и loopback callbacks `http://127.0.0.1:55173/workspace/auth/callback` и вариант recovery. Google authorize вернул 302 к Google с точным Supabase callback. HTTP smoke подтвердил `public_offers` → 200 с пустым списком, анонимные `get_me` и `test_billing_offer` → 401, приватная схема → 406.
+- Приёмка M1 ждёт реального OAuth round trip, подтверждения писем на staging и проверки связывания идентичности. M2 остаётся закрытым до этих проверок.
 
 ## M2 — Content & Question Bank (T14–T21)
 

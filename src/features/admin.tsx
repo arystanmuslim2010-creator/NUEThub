@@ -22,7 +22,7 @@ import {
 } from "../domain/selectors";
 import { adminGo } from "../app/navigation";
 import { Vocabulary } from "./vocabulary";
-import { downloadJSON, exportProgress, resetDemo } from "./profile";
+import { downloadJSON, exportProgress, resetDemo } from "../services/demoActions";
 import {
   safe,
   keyed,

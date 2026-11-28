@@ -148,7 +148,7 @@ it("flips vocabulary cards, repeats or advances, and sets duration", () => {
   click(button("Got it"));
   expect(host.querySelector(".flash")?.textContent).toContain("Constraint");
 });
-it("opens the real student workspace from the landing, retaining the branding and all seven destinations", () => {
+it("opens the branded access screen from the landing and hides navigation before sign-in", () => {
   window.history.replaceState(null, "", "/");
   mount(<AppRoot />);
   click(button("Explore the app"));
@@ -158,5 +158,6 @@ it("opens the real student workspace from the landing, retaining the branding an
     false,
   );
   expect(host.querySelector(".top .brand")?.textContent).toContain("NUEThub");
-  expect(host.querySelectorAll(".nav button")).toHaveLength(7);
+  expect(host.textContent).toContain("Sign in");
+  expect(host.querySelectorAll(".nav button")).toHaveLength(0);
 });

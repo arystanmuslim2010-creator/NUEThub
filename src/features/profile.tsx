@@ -1,201 +1,195 @@
-import { go } from "../app/navigation";
-import { safe, btn, header } from "../components/ui";
-import { store, ui, save, render, toast } from "../app/store";
-import { initial } from "../services/localRepository";
+import { useRef, useState, type FormEvent } from "react";
+import { header } from "../components/ui";
+import { readAccount, readData, type WorkspaceAccount } from "../services/supabase/account";
+import { supabase } from "../services/supabase/client";
+import type { Json } from "../services/supabase/database";
+import { transportApiError } from "../services/supabase/apiError";
+import { BillingControls } from "./BillingControls";
 
-export function ProfilePage() {
+export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
+  account: WorkspaceAccount;
+  onAccount: (account: WorkspaceAccount) => void;
+  onReload: () => void;
+  onSignOut: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [deletion, setDeletion] = useState(false);
+  const pending = useRef<{ patch: Json; revision: number; id: string } | null>(null);
+  const { profile, access } = account;
+  const name = profile.display_name || "Your account";
+  const initials = profile.display_name.split(/\s+/).map((word) => word[0] ?? "").join("").slice(0, 2).toUpperCase();
+  const planName = access.plan === "premium" ? "Premium" : "Free";
+
+  async function save(patch?: Json) {
+    if (saving || !supabase) return;
+    if (patch && pending.current) return;
+    if (patch) pending.current = { patch, revision: profile.revision, id: crypto.randomUUID() };
+    const operation = pending.current;
+    if (!operation) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await supabase.rpc("update_profile", {
+        patch: operation.patch, expected_revision: operation.revision, request_id: operation.id,
+      });
+      if (result.error) {
+        const failure = transportApiError(result.status);
+        if (!failure.retryable) pending.current = null;
+        setError(failure.message);
+        return;
+      }
+      pending.current = null;
+      onAccount(readAccount(result.data, account.id));
+      setNotice("Profile saved.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save your profile.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    function optionalNumber(name: string) {
+      const value = fields.get(name);
+      return value ? Number(value) : null;
+    }
+    void save({
+      display_name: String(fields.get("name") ?? "").trim(),
+      exam_date: String(fields.get("date") ?? "") || null,
+      daily_goal: Number(fields.get("goal")),
+      raw_goal_correct: optionalNumber("correct"),
+      raw_goal_total: optionalNumber("total"),
+    });
+  }
+
+  async function requestData(remove: boolean) {
+    if (!supabase || saving) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const request_id = crypto.randomUUID();
+    try {
+      const response = remove
+        ? await supabase.rpc("request_delete", { request_id, confirmed: true })
+        : await supabase.rpc("request_export", { request_id });
+      if (response.error) throw transportApiError(response.status);
+      readData(response.data);
+      setNotice(remove ? "Deletion was requested for review." : "An export request is now pending.");
+      setDeletion(false);
+      if (remove) onReload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The request could not be completed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <>
-      <div className={"wrap"}>
-        {header(
-          "Account settings",
-          "Profile",
-          "Personalize your preparation and manage your local demo data.",
-        )}
-        <div className={"main-split"}>
-          <div className={"card"}>
-            <div className={"row"}>
-              <div
-                className={"iconbox blue"}
-                style={{ width: "54px", height: "54px", fontSize: "22px" }}
-              >
-                {safe(
-                  store.db.profile.name
-                    .split(" ")
-                    .map((x) => x[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase(),
-                )}
-              </div>
-              <div>
-                <h2>{safe(store.db.profile.name)}</h2>
-                <p className={"small muted"}>{"Student · local prototype"}</p>
-              </div>
+    <div className="wrap">
+      {header("Account settings", "Profile", "Personalize your preparation.")}
+      <div className="main-split">
+        <div className="card">
+          <div className="row">
+            <div className="iconbox blue" style={{ width: "54px", height: "54px", fontSize: "22px" }}>
+              {initials || "N."}
             </div>
-            <div className={"line"}></div>
-            <form
-              onSubmit={(event: any) => {
-                saveProfile(event, event.currentTarget);
-              }}
-              className={"stack"}
-            >
-              <div className={"field"}>
-                <label>{"Display name"}</label>
-                <input
-                  name={"name"}
-                  required={true}
-                  maxLength={70}
-                  defaultValue={safe(store.db.profile.name)}
-                />
-              </div>
-              <div className={"grid2"}>
-                <div className={"field"}>
-                  <label>{"Exam date"}</label>
-                  <input
-                    name={"date"}
-                    type={"date"}
-                    defaultValue={safe(store.db.profile.date)}
-                  />
-                </div>
-                <div className={"field"}>
-                  <label>{"Target official score (goal only)"}</label>
-                  <input
-                    type={"number"}
-                    name={"target"}
-                    min={"0"}
-                    max={"240"}
-                    defaultValue={store.db.profile.target}
-                  />
-                </div>
-              </div>
-              <div className={"field"}>
-                <label>{"Daily question goal"}</label>
-                <input
-                  name={"goal"}
-                  type={"number"}
-                  min={"1"}
-                  max={"200"}
-                  defaultValue={store.db.profile.goal}
-                  required={true}
-                />
-              </div>
-              <div>
-                {btn(
-                  "Save changes",
-                  (event: any) => {
-                    void 0;
-                  },
-                  "primary",
-                  { type: "submit" },
-                )}
-              </div>
-            </form>
+            <div>
+              <h2>{name}</h2>
+              <p className="small muted">{planName} plan</p>
+            </div>
           </div>
-          <div className={"stack"}>
-            <div className={"card"}>
-              <div className={"row between"}>
-                <div>
-                  <h3>{"Dark mode"}</h3>
-                  <p className={"small muted"}>
-                    {"Adjust your workspace appearance."}
-                  </p>
+          <div className="line" />
+          <form key={profile.revision} className="stack" onSubmit={submit}>
+            <label className="field">
+              <span>Display name</span>
+              <input name="name" required maxLength={70} defaultValue={profile.display_name} />
+            </label>
+            <div className="grid2">
+              <label className="field">
+                <span>Exam date</span>
+                <input name="date" type="date" defaultValue={profile.exam_date ?? ""} />
+              </label>
+              <label className="field">
+                <span>Daily question goal</span>
+                <input name="goal" type="number" min={1} max={200} defaultValue={profile.daily_goal} required />
+              </label>
+            </div>
+            <div className="grid2">
+              <label className="field">
+                <span>Target correct answers</span>
+                <input name="correct" type="number" min={0} max={60} defaultValue={profile.raw_goal_correct ?? ""} />
+              </label>
+              <label className="field">
+                <span>Target total questions</span>
+                <input name="total" type="number" min={1} max={60} defaultValue={profile.raw_goal_total ?? ""} />
+              </label>
+            </div>
+            <div><button className="btn primary" disabled={saving || !!pending.current}>
+              {saving ? "Saving…" : "Save changes"}
+            </button></div>
+          </form>
+          {notice && <p role="status">{notice}</p>}
+          {error && <p role="alert">{error}</p>}
+          {error && <div className="row wraprow">
+            {pending.current && <button className="btn outline" disabled={saving} onClick={() => void save()}>Retry save</button>}
+            <button className="btn outline" disabled={saving} onClick={() => {
+              pending.current = null;
+              setError("");
+              onReload();
+            }}>Reload profile</button>
+          </div>}
+        </div>
+        <div className="stack">
+          <div className="card">
+            <div className="row between">
+              <div><h3>Dark mode</h3><p className="small muted">Adjust your workspace appearance.</p></div>
+              <button className="switch" role="switch" aria-checked={profile.dark_theme} aria-label="Dark mode"
+                disabled={saving || !!pending.current} onClick={() => void save({ dark_theme: !profile.dark_theme })}>
+                <span className="switchTrack" />
+              </button>
+            </div>
+          </div>
+          <div className="card">
+            <h3>Your access</h3>
+            <p className="small muted">{planName} plan</p>
+            {access.paidThrough && <p className="small muted">Access through {new Date(access.paidThrough).toLocaleDateString()}.</p>}
+            <ul>
+              {access.features.filter((feature) => feature.limit !== null).map((feature) => (
+                <li key={feature.code} className="small">
+                  {feature.code.replaceAll("_", " ")}: {feature.used ?? 0} of {feature.limit} used
+                  {feature.resetAt && ` · resets ${new Date(feature.resetAt).toLocaleString()}`}
+                </li>
+              ))}
+            </ul>
+            <BillingControls refresh={onReload} />
+          </div>
+          <div className="card stack">
+            <h3>Data and progress</h3>
+            <p className="small muted">Request a copy of your account data or ask for its deletion.</p>
+            <div className="row wraprow">
+              <button className="btn outline" disabled={saving} onClick={() => void requestData(false)}>Request export</button>
+              <button className="btn outline" disabled={saving} onClick={() => setDeletion(true)}>Request deletion</button>
+            </div>
+            {deletion && (
+              <>
+                <p role="status">You will lose workspace access while the deletion request is reviewed.</p>
+                <div className="row wraprow">
+                  <button className="btn danger" disabled={saving} onClick={() => void requestData(true)}>Confirm deletion request</button>
+                  <button className="btn outline" onClick={() => setDeletion(false)}>Cancel</button>
                 </div>
-                <button
-                  className={"switch"}
-                  role={"switch"}
-                  aria-checked={store.db.profile.dark}
-                  aria-label={"Dark mode"}
-                  onClick={(event: any) => {
-                    toggleDark();
-                  }}
-                >
-                  <span className={"switchTrack"}></span>
-                </button>
-              </div>
-            </div>
-            <div className={"card"}>
-              <h3>{"Data and progress"}</h3>
-              <p className={"small muted"} style={{ margin: "9px 0 16px" }}>
-                {
-                  "Export a local JSON copy of learning progress. No account or server is connected."
-                }
-              </p>
-              <div className={"row wraprow"}>
-                {btn(
-                  "Export progress",
-                  (event: any) => {
-                    exportProgress();
-                  },
-                  "outline",
-                  {},
-                )}
-                {btn(
-                  "Reset demo",
-                  (event: any) => {
-                    resetDemo();
-                  },
-                  "danger",
-                  {},
-                )}
-              </div>
-            </div>
+              </>
+            )}
+          </div>
+          <div>
+            <button className="btn outline" onClick={onSignOut}>Sign out</button>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
-}
-
-export function saveProfile(e, form) {
-  e.preventDefault();
-  let f = new FormData(form);
-  store.db.profile.name = String(f.get("name")).trim() || "Demo Student";
-  store.db.profile.date = String(f.get("date"));
-  store.db.profile.goal = Number(f.get("goal"));
-  store.db.profile.target = Number(f.get("target"));
-  save();
-  render();
-  toast("Profile saved.");
-}
-
-export function toggleDark() {
-  store.db.profile.dark = !store.db.profile.dark;
-  save();
-  render();
-}
-
-export function downloadJSON(obj, name) {
-  let a = document.createElement("a"),
-    u = URL.createObjectURL(
-      new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
-    );
-  a.href = u;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(u), 1000);
-}
-
-export function exportProgress() {
-  downloadJSON(
-    {
-      profile: store.db.profile,
-      attempts: store.db.attempts,
-      bookmarks: store.db.bookmarks,
-      completedStages: store.db.done,
-      vocabulary: store.db.words,
-      mocks: store.db.mocks,
-    },
-    "nuet-demo-progress.json",
-  );
-}
-
-export function resetDemo() {
-  if (confirm("Reset all local demo changes and progress?")) {
-    store.db = structuredClone(initial);
-    save();
-    ui.pathSubject = 0;
-    go("dashboard");
-    toast("Demo reset.");
-  }
 }

@@ -1,8 +1,7 @@
-# M0 local scaffold. Enable the API after M1 creates nuet_api and tests its grants.
 project_id = "nuethub-local"
 
 [api]
-enabled = false
+enabled = true
 port = 55421
 schemas = ["nuet_api"]
 
@@ -28,3 +27,21 @@ inspector_port = 58083
 
 [auth]
 site_url = "http://127.0.0.1:5173"
+additional_redirect_urls = [
+  "http://127.0.0.1:5173/workspace/auth/callback",
+  "http://127.0.0.1:5173/workspace/auth/callback?flow=recovery",
+  "http://127.0.0.1:55173/workspace/auth/callback",
+]
+
+[auth.email]
+enable_confirmations = true
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[functions.billing-checkout]
+verify_jwt = false
+
+[functions.billing-webhook]
+verify_jwt = false
