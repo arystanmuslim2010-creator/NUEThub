@@ -47,6 +47,10 @@ select is(nuet_api.request_delete('31000000-0000-4000-8000-000000000005', true) 
 select is(nuet_api.get_access() #>> '{error,code}', 'ACCOUNT_SUSPENDED', 'a pending deletion blocks further protected access');
 
 reset role;
-select is((select count(*) from nuet_private.audit_logs), 3::bigint, 'grant, role change and retention request are audited once');
+select is((
+  select array_agg(action order by action)
+  from nuet_private.audit_logs
+  where actor_id in ('11000000-0000-4000-8000-000000000001', '11000000-0000-4000-8000-000000000002')
+), array['assign_role', 'manual_grant', 'request_deletion'], 'fixture grant, role change and retention request are audited once each');
 select * from finish();
 rollback;

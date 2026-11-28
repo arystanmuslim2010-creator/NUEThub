@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { isAuthApiError } from "@supabase/supabase-js";
 import { header } from "../components/ui";
 import { authRedirect, supabase } from "../services/supabase/client";
 
@@ -32,7 +33,11 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
     try {
       await operation();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign-in is temporarily unavailable.");
+      if (isAuthApiError(cause) && cause.code === "over_email_send_rate_limit") {
+        setError("The email sending limit was reached. Wait before requesting another email.");
+      } else {
+        setError(cause instanceof Error ? cause.message : "Sign-in is temporarily unavailable.");
+      }
     } finally {
       setBusy(false);
     }
