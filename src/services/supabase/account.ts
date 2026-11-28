@@ -36,7 +36,7 @@ function isRole(value: Json): value is AccountRole {
 
 const features: readonly string[] = ["bank", "fixed_path", "adaptive_path", "mock", "custom_mock", "vocab", "analytics"];
 
-function readAccess(value: Json | undefined): AccessInfo {
+export function readAccess(value: Json | undefined): AccessInfo {
   const access = fields(value);
   if ((access.plan !== "free" && access.plan !== "premium") ||
     typeof access.planVersionId !== "string" || typeof access.cancellationScheduled !== "boolean" ||
@@ -67,7 +67,8 @@ function readAccess(value: Json | undefined): AccessInfo {
 export function readData(envelope: Json) {
   const response = fields(envelope);
   if (response.ok !== true) {
-    throw normalizeApiError(fields(response.error).code);
+    const error = fields(response.error);
+    throw normalizeApiError(error.code, fields(error.details));
   }
   return response.data;
 }

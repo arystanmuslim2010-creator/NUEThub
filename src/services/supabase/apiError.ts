@@ -2,6 +2,7 @@ export type ApiErrorCode =
   | "UNAUTHENTICATED" | "EMAIL_UNVERIFIED" | "ACCOUNT_SUSPENDED" | "PERMISSION_DENIED"
   | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS"
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
+  | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
   | "MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
 
 const messages: Record<ApiErrorCode, string> = {
@@ -16,13 +17,18 @@ const messages: Record<ApiErrorCode, string> = {
   REVISION_CONFLICT: "This record changed elsewhere. Reload it before saving again.",
   IDEMPOTENCY_CONFLICT: "This request was already used with different information.",
   VALIDATION_ERROR: "Check the submitted values and try again.",
+  ACTIVE_SESSION: "Resume your open session or confirm that you want to replace it.",
+  INSUFFICIENT_POOL: "Fewer questions are available with these settings.",
+  SESSION_CLOSED: "This practice session is closed.",
+  ALREADY_CHECKED: "This answer has already been checked.",
+  CONFIRM_UNANSWERED: "Confirm that you want to finish with unanswered questions.",
   MFA_REQUIRED: "Complete recent verification to continue.",
   PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
   TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",
 };
 
 export class ApiError extends Error {
-  constructor(readonly code: ApiErrorCode) {
+  constructor(readonly code: ApiErrorCode, readonly details: Record<string, unknown> = {}) {
     super(messages[code]);
   }
 
@@ -31,9 +37,9 @@ export class ApiError extends Error {
   }
 }
 
-export function normalizeApiError(code: unknown) {
+export function normalizeApiError(code: unknown, details: Record<string, unknown> = {}) {
   return new ApiError(
-    typeof code === "string" && Object.hasOwn(messages, code) ? code as ApiErrorCode : "TEMPORARY_UNAVAILABLE",
+    typeof code === "string" && Object.hasOwn(messages, code) ? code as ApiErrorCode : "TEMPORARY_UNAVAILABLE", details,
   );
 }
 

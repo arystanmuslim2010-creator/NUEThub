@@ -1,3 +1,4 @@
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -10,23 +11,95 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "accept_policy":
+            "abandon_practice":
+{ Args: { "expected_revision": number,"request_id": string,"session_id": string }; Returns: Json
+                           },
+"accept_policy":
 { Args: { "policy_kind": string,"request_id": string,"version": string }; Returns: Json
                            },
 "account_bootstrap":
 { Args: { "request_id": string }; Returns: Json
                            },
+"admin_apply_correction":
+{ Args: { "manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_archive":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_asset_location":
+{ Args: { "asset_id": string,"revision_id": string }; Returns: Json
+                           },
 "admin_assign_role":
 { Args: { "enabled": boolean,"expected_revision": number,"reason": string,"request_id": string,"role_name": string,"target": string }; Returns: Json
+                           },
+"admin_commit_import":
+{ Args: { "batch_id": string,"manifest_hash": string,"request_id": string }; Returns: Json
+                           },
+"admin_copy_question":
+{ Args: { "mock_paper_id"?: string,"mock_section_code"?: string,"owner_kind": string,"request_id": string,"source_revision_id": string,"stage_id"?: string,"subject_id": string,"topic_id": string }; Returns: Json
+                           },
+"admin_correction_preview":
+{ Args: { "corrected_key": string,"reason": string,"revision_id": string }; Returns: Json
+                           },
+"admin_create_question":
+{ Args: { "draft": Json,"mock_paper_id"?: string,"mock_section_code"?: string,"owner_kind": string,"request_id": string,"stage_id"?: string }; Returns: Json
+                           },
+"admin_get_draft":
+{ Args: { "question_id": string,"revision_id"?: string }; Returns: Json
                            },
 "admin_grant_access":
 { Args: { "reason": string,"request_id": string,"target": string,"valid_until": string }; Returns: Json
                            },
+"admin_import_stage":
+{ Args: { "mock_paper_id"?: string,"mock_section_code"?: string,"owner_kind": string,"request_id": string,"rows_json": Json,"stage_id"?: string }; Returns: Json
+                           },
+"admin_media_access":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_publish":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_question_list":
+{ Args: { "after_id"?: string,"archive_only"?: boolean,"page_size"?: number,"parent_id"?: string,"scope": string }; Returns: Json
+                           },
+"admin_report_resolve":
+{ Args: { "expected_revision": number,"new_status": string,"reason": string,"report_id": string,"request_id": string }; Returns: Json
+                           },
+"admin_reports":
+{ Args: { "before_id"?: string,"before_time"?: string,"page_size"?: number,"status_filter"?: string }; Returns: Json
+                           },
+"admin_restore":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_review_publish":
+{ Args: { "entity_id": string,"entity_kind": string,"expected_revision": number,"operation"?: string,"reason": string,"semantic_change"?: boolean,"source_revision_id"?: string }; Returns: Json
+                           },
 "admin_revoke_grant":
 { Args: { "grant_id": string,"reason": string,"request_id": string }; Returns: Json
                            },
+"admin_save_question_draft":
+{ Args: { "draft": Json,"expected_revision": number,"question_id": string,"request_id": string }; Returns: Json
+                           },
+"admin_save_taxonomy":
+{ Args: { "changes": Json,"expected_revision": number,"kind": string,"request_id": string,"target_id"?: string }; Returns: Json
+                           },
 "admin_set_account_state":
 { Args: { "expected_revision": number,"reason": string,"request_id": string,"state": string,"target": string }; Returns: Json
+                           },
+"admin_taxonomy_list":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_withdraw_question":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"bank_facets":
+{ Args: { "bank_number"?: number,"bookmarked"?: boolean,"difficulty"?: string,"search"?: string,"status"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
+                           },
+"bank_page":
+{ Args: { "after_bank_number"?: number,"after_id"?: string,"bank_number"?: number,"bookmarked"?: boolean,"difficulty"?: string,"page_size"?: number,"search"?: string,"status"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
+                           },
+"bank_taxonomy":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "billing_status":
 { Args: { "checkout_id"?: string }; Returns: Json
@@ -37,6 +110,12 @@ export type Database = {
 "billing_test_event":
 { Args: { "amount_minor": number,"currency": string,"customer_ref": string,"event_hash": string,"event_id": string,"event_type": string,"occurred_at": string,"offer_id": string,"paid_from": string,"paid_through": string,"revision": number,"session_ref": string }; Returns: Json
                            },
+"check_practice_answer":
+{ Args: { "expected_item_revision": number,"item_id": string,"question_revision_id": string,"request_id": string,"selected_option_id": string,"session_id": string }; Returns: Json
+                           },
+"finish_practice":
+{ Args: { "accept_unanswered": boolean,"expected_revision": number,"request_id": string,"session_id": string }; Returns: Json
+                           },
 "get_access":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -46,8 +125,20 @@ export type Database = {
 "get_me":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"practice_asset_location":
+{ Args: { "asset_id": string,"item_id": string,"purpose": string,"session_id": string }; Returns: Json
+                           },
+"practice_history":
+{ Args: { "before_id"?: string,"before_time"?: string,"mode"?: string,"page_size"?: number }; Returns: Json
+                           },
 "public_offers":
 { Args: { "locale"?: string }; Returns: Json
+                           },
+"question_asset_store":
+{ Args: { "actor": string,"byte_count": number,"digest_hex": string,"height": number,"request_id": string,"stored": boolean,"width": number }; Returns: Json
+                           },
+"report_question":
+{ Args: { "detail": string,"item_id": string,"reason_code": string,"request_id": string,"revision_id": string }; Returns: Json
                            },
 "request_delete":
 { Args: { "confirmed": boolean,"request_id": string }; Returns: Json
@@ -55,8 +146,23 @@ export type Database = {
 "request_export":
 { Args: { "request_id": string }; Returns: Json
                            },
+"resume_practice":
+{ Args: { "session_id"?: string }; Returns: Json
+                           },
+"save_practice_draft":
+{ Args: { "expected_revision": number,"item_id": string,"request_id": string,"selected_option_id": string,"session_id": string }; Returns: Json
+                           },
 "set_adaptive":
 { Args: { "enabled": boolean,"expected_revision": number,"request_id": string }; Returns: Json
+                           },
+"set_bookmark":
+{ Args: { "desired": boolean,"question_id": string,"request_id": string }; Returns: Json
+                           },
+"set_practice_position":
+{ Args: { "expected_revision": number,"position": number,"request_id": string,"session_id": string }; Returns: Json
+                           },
+"start_practice":
+{ Args: { "accept_smaller_count"?: number,"bank_status"?: string,"bookmarked_only"?: boolean,"desired_count"?: number,"difficulty"?: string,"exact_bank_number"?: number,"mode": string,"ordered_question_ids"?: (string)[],"replace_open_session_id"?: string,"request_id": string,"search_text"?: string,"stage_id"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
                            },
 "test_billing_offer":
 { Args: Record<PropertyKey, never>; Returns: Json

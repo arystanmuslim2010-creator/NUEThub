@@ -45,3 +45,6 @@ verify_jwt = false
 
 [functions.billing-webhook]
 verify_jwt = false
+
+[functions.question-assets]
+verify_jwt = false

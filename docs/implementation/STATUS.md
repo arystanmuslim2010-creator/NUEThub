@@ -1,6 +1,6 @@
 # Implementation Status · NUEThub v1.0
 
-28 ноября 2026 · Владелец разрешил автономную реализацию M0–M5 с последовательной приёмкой и отдельным Git-коммитом каждого этапа. M6 требует отдельного разрешения. Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Пункты T01–T48 и обязательные проверки определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md).
+28 ноября 2026 · Владелец разрешил автономную реализацию M0–M5 и выполнение независимых задач следующих этапов при открытой ручной приёмке предыдущего. M6 требует отдельного разрешения. Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Критерии определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md). Ручные шаги собраны в [OWNER_ACTIONS.md](OWNER_ACTIONS.md).
 
 ## M0 · Architecture & Baseline Audit
 
@@ -76,22 +76,35 @@ npm exec -- supabase db reset --no-seed
 - 28 ноября 2026, время Asia/Qyzylorda. Владелец получил `email rate limit exceeded` при запросе восстановления. В панели staging проверено, что Custom SMTP выключен, а настройка лимита Email недоступна для редактирования. Штатный SMTP Supabase допускает два письма за час суммарно на весь проект. Read-only запрос к Auth на момент проверки показал два timestamp запроса подтверждения за последний час, последний в 23:37:34, и ни одного timestamp запроса восстановления. Подтверждение почты оставлено включённым, настройки SMTP и лимит сохранены. Повторить реальное восстановление можно после освобождения квоты. [Лимиты Supabase Auth](https://supabase.com/docs/guides/auth/rate-limits) · [Hosted Email QA](https://supabase.com/docs/guides/auth/testing-auth-flows)
 - Форма регистрации и восстановления показывает понятное сообщение для `over_email_send_rate_limit`. Vitest и Chromium на 1440 и 390 px воспроизвели ответ 429 без отправки писем. Форма сделала ровно один запрос и не показала статус отправки. Горизонтального переполнения и ошибок JavaScript не было. Снимки и результаты в `coverage/m1/email-rate-limit.zip`.
 - Повтор `supabase test db` на локальной базе с данными выявил, что тест аудита считал записи всего проекта. Проверка теперь сверяет действия только тестовых акторов. Повтор без reset прошёл 45/45.
-- Приёмка M1 ждёт Email recovery на staging и проверки, что вход через Google с тем же подтверждённым адресом сохраняет один UUID. M2 остаётся закрытым до этих проверок.
+- Приёмка M1 ждёт Email recovery на staging и проверки, что вход через Google с тем же подтверждённым адресом сохраняет один UUID. По обновлённой цели это не препятствует независимой реализации M2–M5.
 
 ## M2 — Content & Question Bank (T14–T21)
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T14 | Exam sections/subjects/topics + question ownership/version/key schema | Bank/stage/mock ownership invariants, number concurrency/never reuse, safe MCQ validation | Ожидает |
-| T15 | Staff authoring + private media | Create/copy/edit, safe renderer math/image/table, reject invalid file, signed asset authorization; no learner key | Ожидает |
-| T16 | Publish/review/version/archive/restore/corrections | Revision pinning and reviewed manifests, reject stale, unchanged active/historical grades, audit correction | Ожидает |
-| T17 | CSV/JSON structured bank import | Preview per-row errors, rights/duplicate checks, commit all-or-nothing drafts, replay idempotent | Ожидает |
-| T18 | Numbered bank catalog/filter/facets | Paged number/status metadata; inaccessible text/assets not leaking; 10k synthetic data indexes | Ожидает |
-| T19 | Practice session start/resume/save/check/finish | Server grade, item refs, results, idempotency, cross-tab conflict, no full key payload | Ожидает |
-| T20 | Bookmark/report/moderation | Owner scope, correct revision, idempotent set/remove irrespective stale local state | Ожидает |
-| T21 | Frontend integration + bundle security | Bank & practice rendered using existing layout; free shared quota on disclosure, user-specific status; prod workspace no demo answer key or demo admin | Ожидает |
+| T14 | Exam sections/subjects/topics + question ownership/version/key schema | Bank/stage/mock ownership invariants, number concurrency/never reuse, safe MCQ validation | Пройдено локально. 32 pgTAP для content core. 24 параллельных клиента получили 24 разных номера, следующий номер больше всех номеров из откаченных транзакций |
+| T15 | Staff authoring + private media | Create/copy/edit, safe renderer math/image/table, reject invalid file, signed asset authorization; no learner key | SQL, Storage и renderer проверены локально. Подписанная ссылка ученика ограничена его сессией, ключом элемента и назначением изображения |
+| T16 | Publish/review/version/archive/restore/corrections | Revision pinning and reviewed manifests, reject stale, unchanged active/historical grades, audit correction | Пройдено локально для Practice. Коррекция сохраняет исходное событие и ключ, обновляет эффективный результат. Экзаменационная проекция запланирована в M4 |
+| T17 | CSV/JSON structured bank import | Preview per-row errors, rights/duplicate checks, commit all-or-nothing drafts, replay idempotent | Пройдено локально и на staging. Реальный повтор commit зафиксировал одну пачку |
+| T18 | Numbered bank catalog/filter/facets | Paged number/status metadata; inaccessible text/assets not leaking; 10k synthetic data indexes | Пройдено на 10 000 синтетических вопросов. Лимит страницы, стабильный cursor, facets и скрытие Premium-поиска подтверждены |
+| T19 | Practice session start/resume/save/check/finish | Server grade, item refs, results, idempotency, cross-tab conflict, no full key payload | Пройдено локально и на staging. Два параллельных сохранения дали один успех и один конфликт. Повтор оценки записал одно событие |
+| T20 | Bookmark/report/moderation | Owner scope, correct revision, idempotent set/remove irrespective stale local state | Пройдено локально в SQL. Проверены idempotent remove, привязка к версии, доступ модератора при свежем MFA и stale revision |
+| T21 | Frontend integration + bundle security | Bank & practice rendered using existing layout; free shared quota on disclosure, user-specific status; prod workspace no demo answer key or demo admin | Пройдено в Chromium на 1440 и 390 px. Frontend использует реальные API Bank, Practice, редактора и Archive. Скан production bundle прошёл |
 
 **Gate M2:** student can register, see bank, solve question, close/relogin, resume/see real history. Unauthorized call cannot get protected prompt or any unattempted key. Editor can't publish. Import and publish real staging test and visual QA.
+
+### Доказательства M2
+
+- T14. `20261128182500_content_core.sql` применена на `nuethub-local:55422`. `supabase test db` прошёл 77/77, из них 32 проверки новой схемы. Проверены две секции v1 по 30 вопросов и 3600 секунд, неизменяемая связь предмета с секцией, FK и циклы тем, отдельные области Bank/Stage/Mock, привязка ключа к варианту, типизированные блоки и RLS. Код секции вопроса Mock закрепляется при создании. M4 добавит проверку принадлежности к точной версии секции.
+- T14. 24 параллельных клиента PostgreSQL выделили 24 разных номера Bank. Все синтетические строки откачены. Следующее выделение выдало номер больше максимума из откаченных транзакций. Результат в `coverage/m2/t14-bank-number-concurrency.json`. Критерий сохранения номера через подтверждённый Archive/Restore относится к T16.
+- T15. Чистый локальный reset применил `20261128183500_question_authoring.sql` и `20261128184500_question_media.sql`. 20 pgTAP проверили роль, draft replay, stale revision, отдельное копирование и отзыв прав. HTTP-тест `scripts/test-question-media-local.mjs` подтвердил авторизацию, отклонение поддельных и превышающих лимит файлов, удаление метаданных, один asset при конкурентном повторе и закрытие публичного/прямого пути к объекту. Начальный формат загрузки — статический PNG с лимитами 5 МиБ и 4096 px. Подписанная ссылка действует 60 секунд. Доказательство `coverage/m2/t15-media.json`.
+- T16. `20261128185500_question_publication.sql` и 25 pgTAP проверили отказ редактору и AAL1, проверку хеша, устаревший и одноразовый review, повтор публикации, сохранение версии и семантической эпохи, Archive и Restore с прежним номером Bank. Восстановление создаёт редактируемый черновик. Общий pgTAP после чистого локального reset — 122/122, `coverage/m2/pgTAP-current.txt`.
+- T17–T20. Полный локальный прогон 193/193 pgTAP. Проверены import preview и атомарный commit, чужая сессия и подписанная ссылка, отклонение устаревшей записи ответа, проверка одного элемента, отложенная выдача объяснений, отмена закладки, модерация, пересчёт эффективного raw score и неизменяемые исходные события. Выборка первой страницы из 10 000 синтетических вопросов заняла 270,5 мс в одном локальном замере. При замере не имитировалась нагрузка 50 пользователей. Результат в `coverage/m2/pgTAP-current.txt`.
+- T21. Node 24.22.3, 28/28 Vitest и production build. Chromium 158 на 1440 и 390 px прошёл импорт и публикацию с настоящим локальным TOTP, открытие Question Bank, ограничения Free, сохранение ответа, новый браузерный контекст, отзыв после проверки и raw result. HTTP API проверил Premium и конкурентные записи. Скриншоты и `browser.json` находятся в `coverage/m2/`. Использованы существующие CSS и React-разметка Bank/Practice. KaTeX 0.19.1 добавлен для LaTeX и загружается отдельно.
+- Изолированный `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`) получил 10 миграций M2 после dry run. Read-only проверка обнаружила 10 применённых миграций, 0 приватных таблиц без RLS, 0 приватных таблиц с прямым SELECT для anon/authenticated и один закрытый бакет. Настроен loopback origin проверочной сборки для единственной Edge Function `question-assets`. Staging вернул 204 для preflight и 401 без Bearer.
+- Реальный staging smoke прошёл с синтетическими учётными записями. Подтверждены import replay, запрет публикации редактором и администратором с AAL1, публикация после TOTP, изоляция пользователей, отказ anon, raw result и собственная история в новой сессии. Синтетический опубликованный вопрос архивирован, выданные на время QA роли отозваны. Доказательства в `coverage/m2/staging-content.json`, `staging-db-security.txt` и `staging-media-smoke.json`.
+
+**Gate M2:** пройден. Ручная проверка восстановления пароля и связывания методов входа из M1 остаётся открытой.
 
 ## M3 — Hybrid Practice Path (T22–T26)
 

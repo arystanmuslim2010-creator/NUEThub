@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { header } from "../components/ui";
 import type { Page, AdminTab } from "../domain/types";
 import type { WorkspaceAccount } from "../services/supabase/account";
 import { ProfilePage } from "../features/profile";
 import { OwnerTools } from "../features/OwnerTools";
+
+const BankWorkspace = lazy(async () => ({ default: (await import("../features/BankWorkspace")).BankWorkspace }));
+const StaffBankWorkspace = lazy(async () => ({ default: (await import("../features/StaffBankWorkspace")).StaffBankWorkspace }));
 
 const students: [Page, string][] = [
   ["dashboard", "Dashboard"],
@@ -98,12 +101,19 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
       <main id="app" className="page-main">
         {active === "profile" && !admin ? (
           <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} />
+        ) : active === "bank" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}><BankWorkspace /></Suspense>
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
             {admin && active === "settings" && account.roles.includes("owner")
               ? <OwnerTools />
-              : <section className="card"><p role="status">This section is not available yet.</p></section>}
+              : admin && (active === "bank" || active === "archive")
+                ? <Suspense fallback={<p role="status">Loading questions…</p>}>
+                    <StaffBankWorkspace key={active} archive={active === "archive"}
+                      publisher={account.roles.includes("admin") || account.roles.includes("owner")} />
+                  </Suspense>
+                : <section className="card"><p role="status">This section is not available yet.</p></section>}
           </div>
         )}
         {error && <p className="wrap" role="alert">{error}</p>}

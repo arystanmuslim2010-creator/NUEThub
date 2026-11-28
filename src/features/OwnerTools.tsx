@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { readData } from "../services/supabase/account";
 import { transportApiError } from "../services/supabase/apiError";
 import { supabase } from "../services/supabase/client";
+import { prepareAuthenticator, verifyAuthenticator } from "../services/supabase/mfa";
 
 const idPattern = "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 
@@ -31,16 +32,7 @@ export function OwnerTools() {
 
   function prepareVerification() {
     void perform(async () => {
-      const factors = await client.auth.mfa.listFactors();
-      if (factors.error) throw new Error("Could not load your authenticator.");
-      const existing = factors.data.totp[0];
-      if (existing) {
-        setFactor({ id: existing.id });
-        return;
-      }
-      const enrollment = await client.auth.mfa.enroll({ factorType: "totp" });
-      if (enrollment.error) throw new Error("Could not set up your authenticator.");
-      setFactor({ id: enrollment.data.id, qr: enrollment.data.totp.qr_code });
+      setFactor(await prepareAuthenticator());
     });
   }
 
@@ -49,8 +41,7 @@ export function OwnerTools() {
     if (!factor) return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
     void perform(async () => {
-      const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-      if (error) throw new Error("That verification code could not be accepted.");
+      await verifyAuthenticator(factor.id, code);
       setFactor(null);
       setMessage("Verification complete. Privileged changes require recent verification.");
     });
