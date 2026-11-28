@@ -1,0 +1,1122 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+/* Preserve original prototype stylesheet; intentionally no Tailwind preflight. */
+
+@font-face {
+  font-family: Inter;
+  src: url(/fonts/inter-1.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: Inter;
+  src: url(/fonts/inter-2.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  --ink: #18241e;
+  --muted: #69736a;
+  --soft: #edf0e8;
+  --surface: #fff;
+  --page: #f5f4ee;
+  --primary-ink: #fff;
+  --line: #dcded3;
+  --primary: #244d3c;
+  --teal: #648567;
+  --green: #2e7655;
+  --red: #b93842;
+  --orange: #b66e0b;
+  --nav: #1b2d23;
+  --radius: 20px;
+  --shadow: 0 5px 22px #00000006;
+}
+:where(html:not(.nh-marketing)) * {
+  box-sizing: border-box;
+}
+html:not(.nh-marketing) {
+  scroll-behavior: smooth;
+}
+:where(html:not(.nh-marketing)) body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    15px/1.5 Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.005em;
+}
+:where(html:not(.nh-marketing)) button,
+:where(html:not(.nh-marketing)) input,
+:where(html:not(.nh-marketing)) select,
+:where(html:not(.nh-marketing)) textarea {
+  font: inherit;
+}
+:where(html:not(.nh-marketing)) button,
+:where(html:not(.nh-marketing)) a,
+:where(html:not(.nh-marketing)) input,
+:where(html:not(.nh-marketing)) select,
+:where(html:not(.nh-marketing)) textarea {
+  outline-offset: 3px;
+  outline-color: var(--primary);
+}
+:where(html:not(.nh-marketing)) button {
+  cursor: pointer;
+}
+:where(html:not(.nh-marketing)) button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+:where(html:not(.nh-marketing)) a {
+  color: inherit;
+}
+:where(html:not(.nh-marketing)) button {
+  border: 0;
+}
+:where(html:not(.nh-marketing)) svg {
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+:where(html:not(.nh-marketing)) h1,
+:where(html:not(.nh-marketing)) h2,
+:where(html:not(.nh-marketing)) h3,
+:where(html:not(.nh-marketing)) p {
+  margin: 0;
+}
+:where(html:not(.nh-marketing)) h1 {
+  font-size: clamp(33px, 4.5vw, 61px);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+:where(html:not(.nh-marketing)) h2 {
+  font-size: 25px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+:where(html:not(.nh-marketing)) h3 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+:where(html:not(.nh-marketing)) p {
+  line-height: 1.65;
+}
+:where(html:not(.nh-marketing)) .muted {
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .small {
+  font-size: 12px;
+}
+:where(html:not(.nh-marketing)) .eyebrow {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .num {
+  font-variant-numeric: tabular-nums;
+}
+:where(html:not(.nh-marketing)) .wrap {
+  width: min(1248px, 100%);
+  padding-inline: 28px;
+  margin: 0 auto;
+}
+:where(html:not(.nh-marketing)) .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:where(html:not(.nh-marketing)) .between {
+  justify-content: space-between;
+}
+:where(html:not(.nh-marketing)) .flex1 {
+  flex: 1;
+  min-width: 0;
+}
+:where(html:not(.nh-marketing)) .wraprow {
+  flex-wrap: wrap;
+}
+:where(html:not(.nh-marketing)) .stack {
+  display: grid;
+  gap: 14px;
+}
+:where(html:not(.nh-marketing)) .section {
+  padding: 32px 0 0;
+}
+:where(html:not(.nh-marketing)) .sectionhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+:where(html:not(.nh-marketing)) .sectionhead p {
+  margin-top: 5px;
+}
+:where(html:not(.nh-marketing)) .grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+:where(html:not(.nh-marketing)) .grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+:where(html:not(.nh-marketing)) .grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+:where(html:not(.nh-marketing)) .main-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 16px;
+}
+:where(html:not(.nh-marketing)) .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  min-width: 0;
+  box-shadow: var(--shadow);
+}
+:where(html:not(.nh-marketing)) .softcard {
+  background: var(--soft);
+  border-radius: var(--radius);
+  padding: 24px;
+  min-width: 0;
+}
+:where(html:not(.nh-marketing)) .darkcard {
+  background: #20392b;
+  border: 1px solid #ffffff1c;
+  border-radius: var(--radius);
+  color: #fff;
+  padding: 24px;
+}
+:where(html:not(.nh-marketing)) .darkcard .muted {
+  color: #c7d3c3;
+}
+:where(html:not(.nh-marketing)) .line {
+  height: 1px;
+  background: var(--line);
+  margin: 16px 0;
+}
+:where(html:not(.nh-marketing)) .label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .metric {
+  font-size: 37px;
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  margin: 21px 0 8px;
+}
+:where(html:not(.nh-marketing)) .metric small {
+  font-size: 17px;
+  color: var(--muted);
+  letter-spacing: -0.02em;
+}
+:where(html:not(.nh-marketing)) .green {
+  color: var(--green);
+}
+:where(html:not(.nh-marketing)) .red {
+  color: var(--red);
+}
+:where(html:not(.nh-marketing)) .blue {
+  color: var(--primary);
+}
+:where(html:not(.nh-marketing)) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 12px 21px;
+  min-height: 44px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    transform 0.12s,
+    opacity 0.12s;
+  white-space: nowrap;
+}
+:where(html:not(.nh-marketing)) .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.84;
+}
+:where(html:not(.nh-marketing)) .btn.primary {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+:where(html:not(.nh-marketing)) .btn.light {
+  background: #fff;
+  color: #18241e;
+}
+:where(html:not(.nh-marketing)) .btn.secondary {
+  background: var(--soft);
+  color: var(--ink);
+}
+:where(html:not(.nh-marketing)) .btn.outline {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+:where(html:not(.nh-marketing)) .btn.danger {
+  background: #fbe8e9;
+  color: #a93240;
+}
+:where(html:not(.nh-marketing)) .btn.smallbtn {
+  min-height: 34px;
+  padding: 7px 13px;
+  font-size: 12px;
+}
+:where(html:not(.nh-marketing)) .textbtn {
+  padding: 0;
+  color: var(--primary);
+  background: none;
+  font-weight: 650;
+  font-size: 13px;
+}
+:where(html:not(.nh-marketing)) .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+:where(html:not(.nh-marketing)) .tag.good {
+  background: #e5f6ef;
+  color: #008265;
+}
+:where(html:not(.nh-marketing)) .tag.bad {
+  background: #fce9eb;
+  color: #b93842;
+}
+:where(html:not(.nh-marketing)) .tag.warn {
+  background: #fff0d9;
+  color: #94600b;
+}
+:where(html:not(.nh-marketing)) .tag.blue {
+  background: #e4ebdf;
+  color: #244d3c;
+}
+:where(html:not(.nh-marketing)) .tag.dark {
+  background: #2c4434;
+  color: #d3dfce;
+}
+:where(html:not(.nh-marketing)) .iconbox {
+  display: grid;
+  place-items: center;
+  height: 45px;
+  width: 45px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+:where(html:not(.nh-marketing)) .iconbox.blue {
+  color: var(--primary);
+  background: #e4ebdf;
+}
+:where(html:not(.nh-marketing)) .progress {
+  height: 7px;
+  border-radius: 20px;
+  background: var(--soft);
+  overflow: hidden;
+}
+:where(html:not(.nh-marketing)) .progress span {
+  display: block;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--primary);
+  transition: width 0.2s;
+}
+:where(html:not(.nh-marketing)) .progress.greenbar span {
+  background: var(--teal);
+}
+:where(html:not(.nh-marketing)) .top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--nav);
+  color: white;
+  border-bottom: 1px solid #ffffff19;
+}
+:where(html:not(.nh-marketing)) .top-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 70px;
+}
+:where(html:not(.nh-marketing)) .brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: none;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  padding: 0;
+  white-space: nowrap;
+}
+:where(html:not(.nh-marketing)) .mark {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  background: var(--primary);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+:where(html:not(.nh-marketing)) .nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  justify-content: center;
+}
+:where(html:not(.nh-marketing)) .nav::-webkit-scrollbar {
+  display: none;
+}
+:where(html:not(.nh-marketing)) .nav button {
+  background: transparent;
+  color: #c3cbc2;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 99px;
+  padding: 9px 13px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+:where(html:not(.nh-marketing)) .nav button.active {
+  color: #18241e;
+  background: white;
+}
+:where(html:not(.nh-marketing)) .nav button:hover:not(.active) {
+  background: #314a39;
+  color: white;
+}
+:where(html:not(.nh-marketing)) .account {
+  background: #30483a;
+  color: white;
+  border: 1px solid #4a6250;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+:where(html:not(.nh-marketing)) .top-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+:where(html:not(.nh-marketing)) .top-tools .btn {
+  background: #30483a;
+  color: white;
+  border: 1px solid #4a6250;
+}
+:where(html:not(.nh-marketing)) .hero {
+  background: #1b2d23;
+  color: white;
+}
+:where(html:not(.nh-marketing)) .hero .wrap {
+  padding-block: 49px 52px;
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 30px;
+  align-items: end;
+}
+:where(html:not(.nh-marketing)) .hero .eyebrow {
+  color: #bed1bc;
+}
+:where(html:not(.nh-marketing)) .hero p {
+  color: #c1cfc0;
+  max-width: 590px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+:where(html:not(.nh-marketing)) .hero h1 {
+  margin-top: 12px;
+}
+:where(html:not(.nh-marketing)) .hero .hero-panel {
+  background: #294535;
+  border: 1px solid #47604a;
+  border-radius: 18px;
+  padding: 20px;
+}
+:where(html:not(.nh-marketing)) .hero-panel .metric {
+  color: #fff;
+  margin: 9px 0 3px;
+  font-size: 31px;
+}
+:where(html:not(.nh-marketing)) .hero-panel .label {
+  color: #c6d2c1;
+}
+:where(html:not(.nh-marketing)) .hero-panel p {
+  font-size: 12px;
+  margin: 0;
+}
+:where(html:not(.nh-marketing)) .page-head {
+  padding: 39px 0 20px;
+}
+:where(html:not(.nh-marketing)) .page-head h1 {
+  font-size: clamp(31px, 3.1vw, 46px);
+  margin-top: 9px;
+}
+:where(html:not(.nh-marketing)) .page-head p {
+  color: var(--muted);
+  margin-top: 10px;
+}
+:where(html:not(.nh-marketing)) .page-head .row {
+  align-items: end;
+}
+:where(html:not(.nh-marketing)) .page-main {
+  min-height: 70vh;
+  padding-bottom: 65px;
+}
+:where(html:not(.nh-marketing)) .footer {
+  border-top: 1px solid var(--line);
+  margin-top: 30px;
+  padding: 20px 0 27px;
+  color: var(--muted);
+  font-size: 12px;
+}
+:where(html:not(.nh-marketing)) .demo {
+  padding: 4px 8px;
+  border: 1px solid #56715a;
+  border-radius: 7px;
+  color: #c4d2c0;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+:where(html:not(.nh-marketing)) .switch {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 0;
+  font-size: 13px;
+}
+:where(html:not(.nh-marketing)) .switchTrack {
+  height: 26px;
+  width: 46px;
+  background: #a1aca0;
+  border-radius: 20px;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  transition: 0.18s;
+}
+:where(html:not(.nh-marketing)) .switchTrack:after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0003;
+  transition: 0.18s;
+}
+:where(html:not(.nh-marketing)) .switch[aria-checked="true"] .switchTrack {
+  background: var(--primary);
+}
+:where(html:not(.nh-marketing))
+  .switch[aria-checked="true"]
+  .switchTrack:after {
+  transform: translateX(20px);
+}
+:where(html:not(.nh-marketing)) .tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--soft);
+  width: fit-content;
+  max-width: 100%;
+}
+:where(html:not(.nh-marketing)) .tabs button {
+  padding: 9px 16px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+:where(html:not(.nh-marketing)) .tabs button.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0001;
+}
+:where(html:not(.nh-marketing)) .chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+:where(html:not(.nh-marketing)) .chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-weight: 600;
+}
+:where(html:not(.nh-marketing)) .chip.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+:where(html:not(.nh-marketing)) .field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+:where(html:not(.nh-marketing)) .field label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .field input,
+:where(html:not(.nh-marketing)) .field select,
+:where(html:not(.nh-marketing)) .field textarea {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  width: 100%;
+  min-width: 0;
+}
+:where(html:not(.nh-marketing)) .field textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+:where(html:not(.nh-marketing)) .filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+:where(html:not(.nh-marketing)) .qlist,
+:where(html:not(.nh-marketing)) .palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(41px, 1fr));
+  gap: 8px;
+}
+:where(html:not(.nh-marketing)) .qnum {
+  aspect-ratio: 1;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-weight: 650;
+  font-size: 13px;
+  position: relative;
+  min-width: 0;
+}
+:where(html:not(.nh-marketing)) .qnum.good {
+  background: #e4f5ec;
+  color: #087b57;
+  border-color: #c8eadd;
+}
+:where(html:not(.nh-marketing)) .qnum.bad {
+  background: #fce6e9;
+  color: #b33240;
+  border-color: #f3c9cf;
+}
+:where(html:not(.nh-marketing)) .qnum.mixed {
+  background: linear-gradient(135deg, #f8e1e4 49%, #d7f2e8 50%);
+  color: #424249;
+}
+:where(html:not(.nh-marketing)) .qnum.answered {
+  background: #e0e9d9;
+  color: #244d3c;
+  border-color: #b9ccad;
+}
+:where(html:not(.nh-marketing)) .qnum.flagged:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #cb860a;
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  border-radius: 50%;
+}
+:where(html:not(.nh-marketing)) .qnum.current {
+  background: #18241e;
+  color: #fff;
+  border-color: #18241e;
+}
+:where(html:not(.nh-marketing)) .qnum:hover {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+:where(html:not(.nh-marketing)) .question {
+  font-size: 21px;
+  line-height: 1.6;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  margin: 24px 0;
+}
+:where(html:not(.nh-marketing)) .answers {
+  display: grid;
+  gap: 9px;
+}
+:where(html:not(.nh-marketing)) .answer {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  text-align: left;
+  min-height: 53px;
+}
+:where(html:not(.nh-marketing)) .answer:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+:where(html:not(.nh-marketing)) .answer.selected {
+  border-color: var(--primary);
+  background: #e7eee1;
+  color: #254731;
+}
+:where(html:not(.nh-marketing)) .answer.correct {
+  border-color: #8acab5;
+  background: #e5f6ef;
+  color: #087a58;
+}
+:where(html:not(.nh-marketing)) .answer.wrong {
+  border-color: #e1a9ae;
+  background: #fcebec;
+  color: #ad3943;
+}
+:where(html:not(.nh-marketing)) .answer:disabled {
+  opacity: 1;
+  cursor: default;
+}
+:where(html:not(.nh-marketing)) .letter {
+  height: 28px;
+  width: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+:where(html:not(.nh-marketing)) .answer.selected .letter {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+}
+:where(html:not(.nh-marketing)) .explain {
+  background: #e7f6ee;
+  color: #136849;
+  border-radius: 13px;
+  padding: 17px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+:where(html:not(.nh-marketing)) .explain.wrong {
+  background: #fff1e0;
+  color: #8a5a15;
+}
+:where(html:not(.nh-marketing)) .stage {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 19px 0;
+  border-top: 1px solid var(--line);
+}
+:where(html:not(.nh-marketing)) .stage:first-child {
+  border-top: 0;
+}
+:where(html:not(.nh-marketing)) .stage-icon {
+  width: 43px;
+  height: 43px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+:where(html:not(.nh-marketing)) .stage-icon.done {
+  background: #e5f6ef;
+  color: var(--green);
+  border-color: #bfe6d8;
+}
+:where(html:not(.nh-marketing)) .stage-icon.ready {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+}
+:where(html:not(.nh-marketing)) .timer {
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 7px 13px;
+}
+:where(html:not(.nh-marketing)) .timer.urgent {
+  color: var(--red);
+}
+:where(html:not(.nh-marketing)) .tablewrap {
+  overflow-x: auto;
+}
+:where(html:not(.nh-marketing)) table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+:where(html:not(.nh-marketing)) th,
+:where(html:not(.nh-marketing)) td {
+  text-align: left;
+  padding: 14px 11px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+:where(html:not(.nh-marketing)) th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) tr:last-child td {
+  border-bottom: 0;
+}
+:where(html:not(.nh-marketing)) .tablewrap td:first-child {
+  min-width: 100px;
+}
+:where(html:not(.nh-marketing)) .chart {
+  height: 155px;
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  padding: 15px 2px 0;
+}
+:where(html:not(.nh-marketing)) .baritem {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-direction: column;
+  height: 100%;
+  gap: 7px;
+}
+:where(html:not(.nh-marketing)) .baritem div {
+  width: min(100%, 42px);
+  background: var(--primary);
+  border-radius: 7px 7px 2px 2px;
+  min-height: 2px;
+}
+:where(html:not(.nh-marketing)) .baritem:last-child div {
+  background: var(--teal);
+}
+:where(html:not(.nh-marketing)) .baritem span {
+  font-size: 10px;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .flashcard {
+  background: #1b2d23;
+  color: #fff;
+  border-radius: 22px;
+  min-height: 275px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 25px;
+  cursor: pointer;
+}
+:where(html:not(.nh-marketing)) .flashcard strong {
+  display: block;
+  font-size: clamp(30px, 6vw, 49px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+:where(html:not(.nh-marketing)) .flashcard p {
+  color: #c6d2c1;
+  font-size: 14px;
+  margin: 10px 0;
+}
+:where(html:not(.nh-marketing)) .flashcard .eyebrow {
+  color: #bed1bc;
+}
+:where(html:not(.nh-marketing)) .empty {
+  padding: 28px;
+  text-align: center;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .notice {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 15px;
+  background: var(--soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+:where(html:not(.nh-marketing)) .modalback {
+  position: fixed;
+  inset: 0;
+  background: #0008;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  backdrop-filter: blur(3px);
+}
+:where(html:not(.nh-marketing)) .modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 24px;
+  width: min(630px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+}
+:where(html:not(.nh-marketing)) .modal h2 {
+  margin: 0 0 17px;
+}
+:where(html:not(.nh-marketing)) .toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 110;
+  background: #18241e;
+  color: #fff;
+  border-radius: 12px;
+  padding: 13px 18px;
+  font-size: 13px;
+  box-shadow: 0 8px 26px #0002;
+  max-width: 90vw;
+}
+:where(html:not(.nh-marketing)) .hidden {
+  display: none !important;
+}
+html:not(.nh-marketing).dark {
+  --ink: #eff2e9;
+  --muted: #bac8b7;
+  --surface: #1f3025;
+  --page: #17271d;
+  --primary-ink: #18241e;
+  --soft: #293d2f;
+  --line: #465b47;
+  --primary: #b8cca5;
+  --teal: #9cbe8e;
+  --green: #9ed4a8;
+  --red: #f2848b;
+  --shadow: none;
+  color-scheme: dark;
+}
+html:not(.nh-marketing).dark .qnum.good,
+html:not(.nh-marketing).dark .tag.good,
+html:not(.nh-marketing).dark .answer.correct {
+  color: #a0e8ce;
+  background: #143a30;
+  border-color: #285549;
+}
+html:not(.nh-marketing).dark .qnum.bad,
+html:not(.nh-marketing).dark .answer.wrong,
+html:not(.nh-marketing).dark .tag.bad {
+  color: #f6a8af;
+  background: #512d31;
+  border-color: #714046;
+}
+html:not(.nh-marketing).dark .answer.selected,
+html:not(.nh-marketing).dark .qnum.answered,
+html:not(.nh-marketing).dark .tag.blue,
+html:not(.nh-marketing).dark .iconbox.blue {
+  color: #d9e7c8;
+  background: #344b36;
+  border-color: #6f9468;
+}
+@media (max-width: 1050px) {
+  :where(html:not(.nh-marketing)) .top-inner {
+    gap: 15px;
+  }
+  :where(html:not(.nh-marketing)) .nav {
+    justify-content: flex-start;
+  }
+  :where(html:not(.nh-marketing)) .nav button {
+    padding: 9px 11px;
+  }
+  :where(html:not(.nh-marketing)) .top-tools .demo {
+    display: none;
+  }
+  :where(html:not(.nh-marketing)) .filter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  :where(html:not(.nh-marketing)) .wrap {
+    padding-inline: 16px;
+  }
+  :where(html:not(.nh-marketing)) .top-inner {
+    flex-wrap: wrap;
+    padding-top: 11px;
+    padding-bottom: 7px;
+    gap: 10px;
+    min-height: 0;
+  }
+  :where(html:not(.nh-marketing)) .brand {
+    font-size: 19px;
+  }
+  :where(html:not(.nh-marketing)) .nav {
+    order: 3;
+    flex-basis: 100%;
+    width: 100%;
+    padding-bottom: 3px;
+  }
+  :where(html:not(.nh-marketing)) .top-tools {
+    margin-left: auto;
+  }
+  :where(html:not(.nh-marketing)) .top-tools .btn {
+    padding-inline: 11px;
+    min-height: 32px;
+  }
+  :where(html:not(.nh-marketing)) .hero .wrap {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding-block: 32px;
+  }
+  :where(html:not(.nh-marketing)) .hero .hero-panel {
+    padding: 15px;
+    max-width: 100%;
+  }
+  :where(html:not(.nh-marketing)) .hero h1 {
+    font-size: 40px;
+  }
+  :where(html:not(.nh-marketing)) .hero p {
+    font-size: 14px;
+  }
+  :where(html:not(.nh-marketing)) .grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  :where(html:not(.nh-marketing)) .grid3 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  :where(html:not(.nh-marketing)) .main-split,
+  :where(html:not(.nh-marketing)) .grid2 {
+    grid-template-columns: 1fr;
+  }
+  :where(html:not(.nh-marketing)) .card,
+  :where(html:not(.nh-marketing)) .softcard {
+    padding: 18px;
+  }
+  :where(html:not(.nh-marketing)) .section {
+    padding-top: 25px;
+  }
+  :where(html:not(.nh-marketing)) .metric {
+    font-size: 29px;
+    margin: 16px 0 6px;
+  }
+  :where(html:not(.nh-marketing)) .metric small {
+    font-size: 12px;
+  }
+  :where(html:not(.nh-marketing)) .page-head {
+    padding-top: 26px;
+  }
+  :where(html:not(.nh-marketing)) .page-head .row {
+    flex-wrap: wrap;
+  }
+  :where(html:not(.nh-marketing)) .sectionhead {
+    align-items: start;
+  }
+  :where(html:not(.nh-marketing)) .sectionhead h2 {
+    font-size: 21px;
+  }
+  :where(html:not(.nh-marketing)) .filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  :where(html:not(.nh-marketing)) .question {
+    font-size: 19px;
+  }
+  :where(html:not(.nh-marketing)) .stage {
+    gap: 10px;
+  }
+  :where(html:not(.nh-marketing)) .stage .btn {
+    padding: 9px 12px;
+    min-height: 36px;
+  }
+  :where(html:not(.nh-marketing)) .tabs {
+    max-width: 100%;
+  }
+  :where(html:not(.nh-marketing)) .tabs button {
+    padding: 8px 11px;
+  }
+  :where(html:not(.nh-marketing)) .palette {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  :where(html:not(.nh-marketing)) .flashcard {
+    min-height: 235px;
+  }
+  :where(html:not(.nh-marketing)) .footer .row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 380px) {
+  :where(html:not(.nh-marketing)) .filter-grid {
+    grid-template-columns: 1fr;
+  }
+  :where(html:not(.nh-marketing)) .card {
+    padding: 15px;
+  }
+  :where(html:not(.nh-marketing)) .hero h1 {
+    font-size: 35px;
+  }
+  :where(html:not(.nh-marketing)) .btn {
+    padding-inline: 15px;
+  }
+  :where(html:not(.nh-marketing)) .metric {
+    font-size: 26px;
+  }
+  :where(html:not(.nh-marketing)) .qnum {
+    font-size: 12px;
+  }
+}
+
+/* Brand foreground follows the primary accent, including dark mode. */
+:where(html:not(.nh-marketing)) .mark {
+  color: var(--primary-ink);
+}
