@@ -12,6 +12,10 @@ const PathWorkspace = lazy(async () => ({ default: (await import("../features/Pa
 const StaffPathWorkspace = lazy(async () => ({ default: (await import("../features/StaffPathWorkspace")).StaffPathWorkspace }));
 const MockWorkspace = lazy(async () => ({ default: (await import("../features/MockWorkspace")).MockWorkspace }));
 const StaffMockWorkspace = lazy(async () => ({ default: (await import("../features/StaffMockWorkspace")).StaffMockWorkspace }));
+const Dashboard = lazy(async () => ({ default: (await import("../pages/Dashboard")).Dashboard }));
+const Analytics = lazy(async () => ({ default: (await import("../pages/Analytics")).Analytics }));
+const Vocabulary = lazy(async () => ({ default: (await import("../features/vocabulary")).Vocabulary }));
+const StaffVocabulary = lazy(async () => ({ default: (await import("../features/StaffVocabulary")).StaffVocabulary }));
 
 const students: [Page, string][] = [
   ["dashboard", "Dashboard"],
@@ -57,6 +61,7 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
   const [page, setPage] = useState<Page>(students.some(([id]) => id === initialPage) ? initialPage : "dashboard");
   const [adminTab, setAdminTab] = useState<AdminTab>("overview");
   const [practiceEntry, setPracticeEntry] = useState<PracticeEntry>(null);
+  const [destination, setDestination] = useState<{ id?: string; subject?: string; quick?: boolean }>({});
   const nav = useRef<HTMLElement>(null);
   const admin = staff && page === "admin";
   const active = admin ? adminTab : page === "admin" ? "dashboard" : page;
@@ -76,8 +81,15 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
 
   function selectPage(next: Page) {
     setPracticeEntry(null);
+    setDestination({});
     setPage(next);
     window.scrollTo(0, 0);
+  }
+
+  function navigate(next: { page: Page; id?: string; subject?: string; quick?: boolean }) {
+    selectPage(next.page);
+    setDestination(next);
+    if (next.id && (next.page === "path" || next.page === "bank")) setPracticeEntry({ sessionId: next.id });
   }
 
   return (
@@ -110,14 +122,28 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
         {active === "profile" && !admin ? (
           <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} />
         ) : active === "bank" && !admin ? (
-          <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}><BankWorkspace /></Suspense>
+          <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}>
+            <BankWorkspace entry={practiceEntry} />
+          </Suspense>
         ) : active === "path" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Practice Path…</p>}>
             {practiceEntry ? <BankWorkspace entry={practiceEntry} onReturn={() => setPracticeEntry(null)} /> :
-              <PathWorkspace onPractice={setPracticeEntry} />}
+              <PathWorkspace onPractice={setPracticeEntry} initialSubject={destination.subject} />}
           </Suspense>
         ) : active === "mocks" && !admin ? (
-          <Suspense fallback={<p className="wrap" role="status">Loading Mock Tests…</p>}><MockWorkspace /></Suspense>
+          <Suspense fallback={<p className="wrap" role="status">Loading Mock Tests…</p>}>
+            <MockWorkspace attemptId={destination.id} />
+          </Suspense>
+        ) : active === "dashboard" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Dashboard…</p>}><Dashboard name={name} navigate={navigate} /></Suspense>
+        ) : active === "analytics" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Analytics…</p>}>
+            <Analytics onMock={(id) => navigate({ page: "mocks", id })} />
+          </Suspense>
+        ) : active === "vocab" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Vocabulary…</p>}>
+            <Vocabulary resumeId={destination.id} quickStart={destination.quick} />
+          </Suspense>
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
@@ -131,6 +157,8 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
                   <Suspense fallback={<p role="status">Loading stages…</p>}><StaffPathWorkspace publisher={publisher} /></Suspense>
                 ) : admin && active === "mocks" ? (
                   <Suspense fallback={<p role="status">Loading mock papers…</p>}><StaffMockWorkspace publisher={publisher} /></Suspense>
+                ) : admin && active === "vocab" ? (
+                  <Suspense fallback={<p role="status">Loading words…</p>}><StaffVocabulary publisher={publisher} /></Suspense>
                 ) : <section className="card"><p role="status">This section is not available yet.</p></section>}
           </div>
         )}

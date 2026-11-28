@@ -26,6 +26,9 @@ export type Database = {
 "admin_apply_correction":
 { Args: { "manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_apply_word_review":
+{ Args: { "manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
 "admin_archive":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
@@ -44,6 +47,9 @@ export type Database = {
 "admin_commit_mock_import":
 { Args: { "batch_id": string,"manifest_hash": string,"request_id": string }; Returns: Json
                            },
+"admin_commit_vocab_import":
+{ Args: { "batch_id": string,"manifest_hash": string,"request_id": string }; Returns: Json
+                           },
 "admin_copy_question":
 { Args: { "mock_paper_id"?: string,"mock_section_code"?: string,"owner_kind": string,"request_id": string,"source_revision_id": string,"stage_id"?: string,"subject_id": string,"topic_id": string }; Returns: Json
                            },
@@ -55,6 +61,9 @@ export type Database = {
                            },
 "admin_get_draft":
 { Args: { "question_id": string,"revision_id"?: string }; Returns: Json
+                           },
+"admin_get_word_draft":
+{ Args: { "word_id": string }; Returns: Json
                            },
 "admin_grant_access":
 { Args: { "reason": string,"request_id": string,"target": string,"valid_until": string }; Returns: Json
@@ -101,6 +110,9 @@ export type Database = {
 "admin_review_publish":
 { Args: { "entity_id": string,"entity_kind": string,"expected_revision": number,"operation"?: string,"reason": string,"semantic_change"?: boolean,"source_revision_id"?: string }; Returns: Json
                            },
+"admin_review_word":
+{ Args: { "expected_revision": number,"operation": string,"reason": string,"word_id": string }; Returns: Json
+                           },
 "admin_revoke_grant":
 { Args: { "grant_id": string,"reason": string,"request_id": string }; Returns: Json
                            },
@@ -119,6 +131,9 @@ export type Database = {
 "admin_save_taxonomy":
 { Args: { "changes": Json,"expected_revision": number,"kind": string,"request_id": string,"target_id"?: string }; Returns: Json
                            },
+"admin_save_word":
+{ Args: { "draft": Json,"expected_revision": number,"request_id": string,"word_id"?: string }; Returns: Json
+                           },
 "admin_set_account_state":
 { Args: { "expected_revision": number,"reason": string,"request_id": string,"state": string,"target": string }; Returns: Json
                            },
@@ -128,11 +143,20 @@ export type Database = {
 "admin_stage_mock_import":
 { Args: { "definition": Json,"expected_revision": number,"paper_id": string,"request_id": string }; Returns: Json
                            },
+"admin_stage_vocab_import":
+{ Args: { "request_id": string,"rows_json": Json }; Returns: Json
+                           },
 "admin_taxonomy_list":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_withdraw_question":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
+"admin_word_list":
+{ Args: { "after_id"?: string,"page_size"?: number }; Returns: Json
+                           },
+"advance_vocab":
+{ Args: { "expected_revision": number,"position": number,"request_id": string,"session_id": string }; Returns: Json
                            },
 "bank_facets":
 { Args: { "bank_number"?: number,"bookmarked"?: boolean,"difficulty"?: string,"search"?: string,"status"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
@@ -152,6 +176,9 @@ export type Database = {
 "billing_test_event":
 { Args: { "amount_minor": number,"currency": string,"customer_ref": string,"event_hash": string,"event_id": string,"event_type": string,"occurred_at": string,"offer_id": string,"paid_from": string,"paid_through": string,"revision": number,"session_ref": string }; Returns: Json
                            },
+"check_context":
+{ Args: { "context_item_id": string,"item_id": string,"option_id": string,"request_id": string,"session_id": string }; Returns: Json
+                           },
 "check_practice_answer":
 { Args: { "expected_item_revision": number,"item_id": string,"question_revision_id": string,"request_id": string,"selected_option_id": string,"session_id": string }; Returns: Json
                            },
@@ -164,7 +191,16 @@ export type Database = {
 "finish_practice":
 { Args: { "accept_unanswered": boolean,"expected_revision": number,"request_id": string,"session_id": string }; Returns: Json
                            },
+"finish_vocab":
+{ Args: { "request_id": string,"session_id": string }; Returns: Json
+                           },
 "get_access":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_analytics":
+{ Args: { "kind"?: string,"period"?: number,"subject_ids"?: (string)[],"topic_ids"?: (string)[] }; Returns: Json
+                           },
+"get_dashboard":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_job_status":
@@ -200,6 +236,9 @@ export type Database = {
 "question_asset_store":
 { Args: { "actor": string,"byte_count": number,"digest_hex": string,"height": number,"request_id": string,"stored": boolean,"width": number }; Returns: Json
                            },
+"rate_recall":
+{ Args: { "item_id": string,"known": boolean,"request_id": string,"session_id": string }; Returns: Json
+                           },
 "report_question":
 { Args: { "detail": string,"item_id": string,"reason_code": string,"request_id": string,"revision_id": string }; Returns: Json
                            },
@@ -214,6 +253,12 @@ export type Database = {
                            },
 "resume_practice":
 { Args: { "session_id"?: string }; Returns: Json
+                           },
+"resume_vocab":
+{ Args: { "session_id"?: string }; Returns: Json
+                           },
+"reveal_word":
+{ Args: { "item_id": string,"request_id": string,"session_id": string }; Returns: Json
                            },
 "save_exam_answer":
 { Args: { "attempt_id": string,"expected_item_revision": number,"item_id": string,"option_id": string,"request_id": string,"section_id": string }; Returns: Json
@@ -248,6 +293,9 @@ export type Database = {
 "start_practice":
 { Args: { "accept_smaller_count"?: number,"bank_status"?: string,"bookmarked_only"?: boolean,"desired_count"?: number,"difficulty"?: string,"exact_bank_number"?: number,"mode": string,"ordered_question_ids"?: (string)[],"replace_open_session_id"?: string,"request_id": string,"search_text"?: string,"stage_id"?: string,"subject_id"?: string,"topic_ids"?: (string)[] }; Returns: Json
                            },
+"start_vocab":
+{ Args: { "minutes": number,"mode": string,"request_id": string }; Returns: Json
+                           },
 "submit_exam_section":
 { Args: { "attempt_id": string,"expected_section_revision": number,"request_id": string,"section_id": string }; Returns: Json
                            },
@@ -256,6 +304,12 @@ export type Database = {
                            },
 "update_profile":
 { Args: { "expected_revision": number,"patch": Json,"request_id": string }; Returns: Json
+                           },
+"vocab_page":
+{ Args: { "after_id"?: string,"after_term"?: string,"due_only"?: boolean,"page_size"?: number,"search"?: string }; Returns: Json
+                           },
+"vocab_summary":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            }
           }
           Enums: {

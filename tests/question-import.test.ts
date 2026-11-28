@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { parseQuestionImport, questionImportColumns } from "../src/services/questionImport";
+import { parseWordImport, wordImportColumns } from "../src/services/supabase/vocabularyEditorial";
 
 const subject = "10000000-0000-4000-8000-000000000001";
 const asset = "20000000-0000-4000-8000-000000000001";
@@ -36,4 +37,15 @@ it("rejects malformed quoting, unsupported file types and oversized input", asyn
   await expect(parseQuestionImport(malformed)).rejects.toThrow("incomplete");
   await expect(parseQuestionImport(new File(["{}"], "fixture.txt"))).rejects.toThrow("CSV or JSON");
   await expect(parseQuestionImport(new File([new Uint8Array(10 * 1024 * 1024 + 1)], "large.json"))).rejects.toThrow("10 MiB");
+});
+
+it("decodes vocabulary CSV fields without changing quoted definitions or context options", async () => {
+  const blocks = [{ type: "text", data: "A sample, with punctuation." }];
+  const contexts = [{ prompt_blocks: blocks, options: [{ id: option, blocks }], key: option, explanation: blocks }];
+  const fields = ["sample", 'A "quoted" definition', "Translation", JSON.stringify(blocks), "", "medium",
+    "free", "Internal QA", "Synthetic", "true", JSON.stringify(contexts)];
+  const file = new File([wordImportColumns.join(",") + "\r\n" + fields.map(quote).join(",")], "words.csv");
+  await expect(parseWordImport(file)).resolves.toMatchObject([{
+    term: "sample", definition: 'A "quoted" definition', topic_id: null, rights_confirmed: true, contexts,
+  }]);
 });

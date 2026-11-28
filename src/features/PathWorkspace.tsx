@@ -9,7 +9,7 @@ const lockLabels: Record<string, string> = {
   premium_required: "Premium", prerequisite_required: "Complete the previous stage", unavailable: "Unavailable",
 };
 
-export function PathWorkspace({ onPractice }: { onPractice: (entry: PracticeEntry) => void }) {
+export function PathWorkspace({ onPractice, initialSubject }: { onPractice: (entry: PracticeEntry) => void; initialSubject?: string }) {
   const [subjects, setSubjects] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>["subjects"]>([]);
   const [subject, setSubject] = useState<string>(null);
   const [path, setPath] = useState<Awaited<ReturnType<typeof getPracticePath>>>(null);
@@ -24,11 +24,11 @@ export function PathWorkspace({ onPractice }: { onPractice: (entry: PracticeEntr
     Promise.all([getBankTaxonomy(operation.signal), resumePracticeSession(undefined, operation.signal)]).then(([data, session]) => {
       if (operation.signal.aborted) return;
       setSubjects(data.subjects);
-      setSubject((previous) => previous ?? data.subjects[0]?.id ?? null);
+      setSubject((previous) => previous ?? data.subjects.find((item) => item.id === initialSubject)?.id ?? data.subjects[0]?.id ?? null);
       setActive(session?.status === "open" && (session.mode === "fixed" || session.mode === "adaptive") ? session.id : null);
     }).catch((cause) => { if (!operation.signal.aborted) setError(errorMessage(cause)); });
     return () => operation.abort();
-  }, [load]);
+  }, [load, initialSubject]);
 
   useEffect(() => {
     if (!subject) return;

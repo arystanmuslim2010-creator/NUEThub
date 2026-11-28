@@ -9,7 +9,7 @@ export const questionImportColumns = [
 ] as const;
 const richColumns = new Set<string>(["prompt_blocks", "option_blocks", "explanation_blocks", "rights_confirmed"]);
 
-function csvRows(text: string, maxColumns: number = questionImportColumns.length) {
+export function csvRows(text: string, maxColumns: number = questionImportColumns.length) {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -23,7 +23,7 @@ function csvRows(text: string, maxColumns: number = questionImportColumns.length
   function pushRow() {
     pushField();
     if (row.length !== 1 || row[0] !== "") rows.push(row);
-    if (rows.length > maxRows + 1) throw new Error("Import up to 500 questions at a time.");
+    if (rows.length > maxRows + 1) throw new Error("Import up to 500 rows at a time.");
     row = [];
   }
   for (let index = 0; index < text.length; index += 1) {

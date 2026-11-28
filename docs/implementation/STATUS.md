@@ -147,12 +147,25 @@ npm exec -- supabase db reset --no-seed
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T35 | Staff word/context authoring versions/import/archive | Validation, source/rights, separate private keys, no unapproved content | Ожидает |
-| T36 | Due selector + 5/10 minute sessions | Free one 5-min session, word scope; resume deadline, due-first selection, no offline | Ожидает |
-| T37 | Recall/context separate events + review schedule | Known alone not mastered; repeated clicks no duplicate/schedule inflation; progress synced | Ожидает |
-| T38 | Analytics and score correction projections | Correct distinct/first-epoch metrics with null empty, mock kind separation, date/timing, verified event source | Ожидает |
-| T39 | Dashboard/Profile integration | Resume/daily goal/recommendation/actual progress, raw target goal, plan usage, theme | Ожидает |
-| T40 | End-to-end student/admin journeys | Cross-device and cross-account, free vs paid, mobile dark mode, no synthetic production stats | Ожидает |
+| T35 | Staff word/context authoring versions/import/archive | Validation, source/rights, separate private keys, no unapproved content | Пройдено. Локальные SQL и Chromium проверили редактор и импорт. Staging подтвердил разделение editor/admin, реальный TOTP, публикацию и архивирование. |
+| T36 | Due selector + 5/10 minute sessions | Free one 5-min session, word scope; resume deadline, due-first selection, no offline | Пройдено. Free получает одну сессию на 5 минут, Premium — также 10 минут. Проверены порядок due, серверный дедлайн, изоляция аккаунтов, продолжение по действующему lease и отказ после истечения времени. |
+| T37 | Recall/context separate events + review schedule | Known alone not mastered; repeated clicks no duplicate/schedule inflation; progress synced | Пройдено. SQL подтвердил интервалы 3 → 7 → 14 → 30 дней. Два одновременных клиента на staging получили одну оценку. |
+| T38 | Analytics and score correction projections | Correct distinct/first-epoch metrics with null empty, mock kind separation, date/timing, verified event source | Пройдено. SQL проверил пустую точность, 31 попытку одного вопроса в двух семантических эпохах и пересчёт после коррекции. Staging подтвердил фильтры Premium и возврат к базовой аналитике после downgrade. |
+| T39 | Dashboard/Profile integration | Resume/daily goal/recommendation/actual progress, raw target goal, plan usage, theme | Пройдено. Dashboard получает серверные счётчики и возобновляет активную сессию. Тёмная тема восстановилась в новом браузерном контексте. |
+| T40 | End-to-end student/admin journeys | Cross-device and cross-account, free vs paid, mobile dark mode, no synthetic production stats | Chromium прошёл на 1440, 768 и 390 px. Auth/API smoke на NUEThub-staging прошёл. Синтетические слова заархивированы, временные роли и грант отозваны. |
+
+**Gate M5 пройден.** Приёмка M1 остаётся открытой по T07. M6 ожидает отдельного разрешения владельца.
+
+### Реализация и доказательства M5
+
+- Миграции M5: `20261128212500_vocabulary_content.sql`, `20261128213500_vocabulary_sessions.sql`, `20261128214500_vocabulary_events.sql`, `20261128215500_progress_dashboard.sql`, `20261128220500_vocabulary_import.sql`. Чистый reset только `nuethub-local:55422` применил все 29 миграций проекта. Пять миграций M5 применены после dry run к `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`) без seed.
+- Vocabulary закрепляет версию слова и упражнения, проверяет действия по серверным часам и сохраняет отдельные события recall и context. Опубликованный словарь и ответы доступны в пределах доступа и текущего упражнения. Проверка интервалов использует контролируемые даты в SQL-фикстурах.
+- Dashboard и Analytics получают данные из проверенных событий. Точность первой попытки считается по паре вопрос и семантическая эпоха. Оценки mocks группируются по формату, виду и знаменателю. Время ответа показывается как ограниченная серверная оценка.
+- Node 24.22.3. pgTAP 332/332, включая 64 дополнительные проверки M5. Проверены границы сервисного дня, raw score после коррекции, метка ретейка и сравнение результатов только внутри группы формата, вида и знаменателя. Vitest 28/28. Typecheck, production build, локальные Auth/PKCE/Password recovery с Mailpit и TOTP прошли. `npm audit` сообщил 0 advisories. Secret scanning и проверка обеих сборок прошли.
+- Изменённые экраны: `src/app/App.tsx`, `src/features/PathWorkspace.tsx`, `src/features/StaffVocabulary.tsx`, `src/features/vocabulary.tsx`, `src/pages/Dashboard.tsx`, `src/pages/Analytics.tsx`. API и импорт: `src/services/questionImport.ts`, `src/services/supabase/database.ts`, `progress.ts`, `vocabulary.ts`, `vocabularyEditorial.ts` в каталоге адаптеров Supabase.
+- Проверки: `supabase/tests/010_exam_engine.test.sql`, `supabase/tests/011_vocabulary_progress.test.sql`, `tests/question-import.test.ts`, `tests/workspace.test.tsx`, `scripts/staging-qa.mjs`, `scripts/test-vocabulary-local.mjs`, `scripts/test-vocabulary-staging.mjs`. Локальные артефакты в `coverage/m5`: `pgTAP.txt`, `auth-local.txt`, `browser.json`, `reset.txt`, `staging-migration.txt`, отчёт аудита, secret scan и снимки экранов.
+- Staging доказательства в `coverage/m5/staging-vocabulary.json` и `coverage/m5/staging-grants.json`. Проверены 29 миграций, RLS всех приватных таблиц, закрытые ключи словаря и недоступность Dashboard и старта Vocabulary анонимной роли. Активных временных прав и опубликованных тестовых слов — 0.
+- На GitHub по проверенному `origin` есть `main` (`002b1d6`) и `codex/t04` (`7364aba`). Коммиты реализаций M1–M5 локальные. [Hosted GitHub Actions для T04](https://github.com/arystanmuslim2010-creator/NUEThub/actions/runs/46170604565)
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 

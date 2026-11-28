@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions;
-select plan(43);
+select plan(52);
 
 insert into auth.users(id,email,email_confirmed_at) values
   ('bb000000-0000-4000-8000-000000000001','exam-qa-staff@example.invalid',now()),
@@ -142,6 +142,8 @@ select is(nuet_api.admin_apply_correction((current_setting('fixture.exam_correct
   'approval applies exam correction atomically');
 set local "request.jwt.claims" = '{"sub":"bb000000-0000-4000-8000-000000000002","session_id":"bb100000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
 select is(nuet_api.get_mock_result(current_setting('fixture.exam_id')::uuid)#>>'{data,correct}','0','corrected mock shows revised raw score');
+select is(nuet_api.get_analytics()#>>'{data,mocks,best,0,correct_count}','0','analytics reads the corrected raw score');
+select is(nuet_api.get_dashboard()#>>'{data,mocks,latest,total_count}','60','dashboard keeps the original denominator after correction');
 reset role;
 
 -- Backdate a synthetic exam at issuance to model a learner who disconnects for both sections.
@@ -190,6 +192,28 @@ select is(nuet_api.get_mock_result('bb800000-0000-4000-8000-000000000001')#>>'{d
   '1','auto-close grades the last acknowledged answer only');
 select is(nuet_api.get_mock_result('bb800000-0000-4000-8000-000000000001')#>>'{data,skipped}',
   '59','auto-close counts all unacknowledged answers as skipped');
+do $$
+declare size integer; created jsonb; closed jsonb;
+begin
+  for size in 1..2 loop
+    created:=nuet_api.start_custom_mock(size,300,gen_random_uuid(),
+      topic_ids=>array['bb200000-0000-4000-8000-000000000001']::uuid[]);
+    if created->>'ok' is distinct from 'true' then raise exception 'Could not issue synthetic customs'; end if;
+    closed:=nuet_api.finalize_mock((created#>>'{data,exam,attemptId}')::uuid,true,gen_random_uuid());
+    if closed#>>'{data,status}' is distinct from 'completed' then raise exception 'Could not close synthetic customs'; end if;
+  end loop;
+end
+$$;
+select set_config('fixture.retake',nuet_api.start_mock(current_setting('fixture.paper')::uuid,gen_random_uuid())
+  #>>'{data,exam,attemptId}',true) is not null;
+select is(nuet_api.finalize_mock(current_setting('fixture.retake')::uuid,true,gen_random_uuid())#>>'{data,status}',
+  'completed','full retake reaches completed history');
+select is(nuet_api.get_analytics()#>>'{data,mocks,completed}','4','analytics counts completed exams and excludes an abandoned custom');
+select is(nuet_api.get_analytics()#>>'{data,mocks,recent,0,retake}','true','the recent full retake is clearly identified');
+select is(jsonb_array_length(nuet_api.get_analytics()#>'{data,mocks,best}'),3,'comparable best groups keep kind and denominator separate');
+select is(nuet_api.get_analytics()#>>'{data,mocks,best,0,total_count}','1','one-question custom remains its own raw result');
+select is(nuet_api.get_analytics()#>>'{data,mocks,best,1,total_count}','2','two-question custom remains its own raw result');
+select is(nuet_api.get_analytics()#>>'{data,mocks,best,2,correct_count}','1','weaker full retake does not replace the comparable best score');
 reset role;
 select is((select count(*) from nuet_private.exam_section_attempts
   where mock_attempt_id='bb800000-0000-4000-8000-000000000001' and status='expired'),
