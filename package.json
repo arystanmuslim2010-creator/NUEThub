@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"coverage/**\"",
     "test:db": "supabase test db",
     "test:auth": "node scripts/test-auth-local.mjs"
   },

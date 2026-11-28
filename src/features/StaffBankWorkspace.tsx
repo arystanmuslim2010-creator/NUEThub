@@ -26,8 +26,8 @@ const bank: QuestionScope = { owner_kind: "bank" };
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const reportLabel = (value: string) => value.replaceAll("_", " ");
 
-export function StaffBankWorkspace({ publisher, archive = false, scope = bank }: {
-  publisher: boolean; archive?: boolean; scope?: QuestionScope;
+export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId }: {
+  publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string;
 }) {
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>>(null);
   const [page, setPage] = useState<Awaited<ReturnType<typeof getEditorialQuestions>>>(null);
@@ -223,6 +223,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank }:
       </div></div>}
       {panel?.kind === "edit" && taxonomy && <QuestionDraftEditor key={panel.row?.id ?? "new"} taxonomy={taxonomy}
         saved={panel.saved?.draft} snapshotId={panel.saved?.revisionId} busy={busy} error={error} onClose={close}
+        fixedSubject={subjectId} topicRequired={scope.owner_kind === "bank"}
         onSave={(draft, requestId) => run(async () => {
           await saveEditorialDraft(draft, requestId, scope,
             panel.row && { id: panel.row.id, revision: panel.saved?.revision ?? panel.row.revision });

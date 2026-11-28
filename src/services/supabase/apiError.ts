@@ -3,6 +3,7 @@ export type ApiErrorCode =
   | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS"
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
   | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
+  | "PREREQUISITE_REQUIRED"
   | "MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
 
 const messages: Record<ApiErrorCode, string> = {
@@ -22,6 +23,7 @@ const messages: Record<ApiErrorCode, string> = {
   SESSION_CLOSED: "This practice session is closed.",
   ALREADY_CHECKED: "This answer has already been checked.",
   CONFIRM_UNANSWERED: "Confirm that you want to finish with unanswered questions.",
+  PREREQUISITE_REQUIRED: "Complete the previous stage first.",
   MFA_REQUIRED: "Complete recent verification to continue.",
   PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
   TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",

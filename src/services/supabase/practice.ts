@@ -150,7 +150,9 @@ export interface PracticeSession {
   position: number;
   expiresAt: string;
   stageId: string | null;
+  stageTitle: string | null;
   thresholdBp: number | null;
+  adaptiveReasons: { questionId: string; reason: string; evidence: number }[];
   items: PracticeItem[];
   score: { correct: number; total: number; answered: number; stagePassed: boolean | null } | null;
 }
@@ -172,7 +174,12 @@ export function readPractice(value: Json): PracticeSession {
     status: oneOf(row.status, ["open", "completed", "abandoned", "expired"]), position,
     revision: integer(row.revision), expiresAt: text(row.expiresAt),
     stageId: row.stageId === null ? null : id(row.stageId),
+    stageTitle: row.stageTitle == null ? null : text(row.stageTitle),
     thresholdBp: row.thresholdBp === null ? null : integer(row.thresholdBp),
+    adaptiveReasons: row.adaptiveReasons == null ? [] : list(row.adaptiveReasons, (item) => {
+      const value = contentFields(item);
+      return { questionId: id(value.question_id), reason: text(value.reason), evidence: integer(value.evidence_count) };
+    }),
     items, score: row.score === null ? null : { correct: integer(score.correct), total: integer(score.total),
       answered: integer(score.answered), stagePassed: score.stagePassed === null ? null : flag(score.stagePassed) },
   };

@@ -110,13 +110,20 @@ npm exec -- supabase db reset --no-seed
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T22 | Staff path/stage editor; stage-owned content, version pin and reorder | Explicit per-stage threshold mandatory, no bank dependency, publish consistency, archive/restore | Ожидает |
-| T23 | Server fixed progression and completion | All checked + threshold, correct prereqs, no bypass/duplicate concurrent finish, completed stage remains after edit | Ожидает |
-| T24 | Adaptive evidence + deterministic selector | Reproducible eligible unique selection, weak/unseen/wrong/spaced buckets, no mock questions, enforce bank quota, handle insufficient pool | Ожидает |
-| T25 | Toggle, recommendations, resume and daily goals | ON/OFF persists and does not overwrite fixed progress; test independent subjects, in-flight switch, cross-device | Ожидает |
-| T26 | Integration/regression | Full fixed/failed/retry/next-stage/adaptive/free/premium scenario and 390/1440 comparison | Ожидает |
+| T22 | Staff path/stage editor; stage-owned content, version pin and reorder | Explicit per-stage threshold mandatory, no bank dependency, publish consistency, archive/restore | Пройдено локально. Редактор закрепляет опубликованные версии вопросов этапа. Изменение порядка и возврат архивного этапа требуют нового подтверждения |
+| T23 | Server fixed progression and completion | All checked + threshold, correct prereqs, no bypass/duplicate concurrent finish, completed stage remains after edit | Пройдены пороги 60%, 85% и 100%, запрет прямого запуска будущего этапа и параллельное завершение с одним событием прогресса |
+| T24 | Adaptive evidence + deterministic selector | Reproducible eligible unique selection, weak/unseen/wrong/spaced buckets, no mock questions, enforce bank quota, handle insufficient pool | Пройдено локально. Повтор сохраняет выданную выборку. Free подтверждает меньший объём и использует общий счётчик Bank. Premium получает допустимые Premium-вопросы |
+| T25 | Toggle, recommendations, resume and daily goals | ON/OFF persists and does not overwrite fixed progress; test independent subjects, in-flight switch, cross-device | Пройдено локально. Активная сессия продолжает прежний режим, прогресс этапа виден с другого устройства, дневная цель считает уникальные вопросы |
+| T26 | Integration/regression | Full fixed/failed/retry/next-stage/adaptive/free/premium scenario and 390/1440 comparison | Локальные регрессии и Chromium на 1440 и 390 px прошли |
 
 **Gate M3:** both modes real data, settings and completion server-owned; no arbitrary unlock.
+
+- Чистая локальная установка 17 миграций и 225/225 pgTAP. В том числе 32 проверки M3, повторная проверка каталога на 10 000 вопросов, изоляция и совместимость с запуском практики M2. Результат в `coverage/m3/pgTAP.txt`.
+- Node 24.22.3, typecheck, 28/28 Vitest для рабочего дерева и production build. Исключён каталог `coverage` из поиска тестов, чтобы сохранённые копии репозитория не удваивали результат.
+- Chromium 158.0.8127.37 на 1440 и 390 px. Desktop прошёл попытку с провалом порога и повтор. Из двух конкурентных завершений одного этапа прошло одно. Mobile подтвердил ранее записанный прогресс, выбор трёх доступных вопросов, переключение режима и возобновление текущей сессии. Сняты экраны `coverage/m3/1440-fixed.png` и `coverage/m3/390-adaptive.png`. Результат в `coverage/m3/browser.json`.
+- На подтверждённом `NUEThub-staging` после dry run применены две миграции M3. Проверка показала активный RLS у всех приватных таблиц, отсутствие анонимного доступа к `get_path` и отсутствие прямого SELECT прогресса у authenticated. Артефакты `coverage/m3/staging-migration.txt` и `coverage/m3/staging-db-security.txt`.
+
+**Результат M3:** критерии пройдены. Независимая ручная проверка Email из M1 остаётся открытой.
 
 ## M4 — Exam Engine (T27–T34)
 

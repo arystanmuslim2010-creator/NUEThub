@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createClient } from "@supabase/supabase-js";
+
+export const localApi = "http://127.0.0.1:55421";
+const exec = promisify(execFile);
+const options = { db: { schema: "nuet_api" }, auth: { persistSession: false, autoRefreshToken: false } };
+
+export function rpcData(response) {
+  assert.equal(response.error, null, "RPC transport failed");
+  assert.equal(response.data?.ok, true, response.data?.error?.code ?? "RPC failed");
+  return response.data.data;
+}
+
+export function otp(secret) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let buffer = 0;
+  let bits = 0;
+  const key = [];
+  for (const digit of secret.replace(/=+$/, "").toUpperCase()) {
+    buffer = (buffer << 5) | alphabet.indexOf(digit);
+    bits += 5;
+    if (bits >= 8) { bits -= 8; key.push((buffer >>> bits) & 255); }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac("sha1", Buffer.from(key)).update(counter).digest();
+  return ((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1e6).toString().padStart(6,"0");
+}
+
+export async function localQa() {
+  const publicKey = process.env.NUETHUB_TEST_PUBLISHABLE_KEY;
+  const workerKey = process.env.NUETHUB_TEST_SECRET_KEY;
+  assert(publicKey?.startsWith("sb_publishable_") && workerKey, "Use keys from the local NUEThub stack");
+  const { stdout: port } = await exec("docker", ["--context","desktop-linux","port","supabase_db_nuethub-local","5432/tcp"]);
+  assert.match(port, /:55422\b/, "Use the isolated local database");
+  const worker = createClient(localApi, workerKey, options);
+  function sql(query) {
+    return exec("docker", ["--context","desktop-linux","exec","supabase_db_nuethub-local","psql","-X","-U","postgres",
+      "-d","postgres","-v","ON_ERROR_STOP=1","-Atqc",query]).then((signed) => signed.stdout.trim());
+  }
+  async function makeAccount(role = "student") {
+    assert(["student","editor","admin"].includes(role));
+    const email = "nuethub-qa-" + crypto.randomUUID() + "@example.com";
+    const password = crypto.randomUUID() + "Aa!";
+    const created = await worker.auth.admin.createUser({ email,password,email_confirm:true });
+    assert(!created.error, "Creating synthetic local account failed");
+    const client = createClient(localApi, publicKey, options);
+    assert(!(await client.auth.signInWithPassword({ email,password })).error, "Fixture account could not sign in");
+    const account = rpcData(await client.rpc("account_bootstrap", { request_id: crypto.randomUUID() }));
+    assert.match(account.id,/^[0-9a-f-]{36}$/);
+    if (role !== "student") await sql("insert into nuet_private.user_roles(account_id,role) values ('" + account.id + "','" + role + "')");
+    return { id: account.id,email,password,client };
+  }
+  return { sql,makeAccount };
+}
+
+export async function browserQa() {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require(process.env.NUETHUB_PLAYWRIGHT_MODULE ?? process.env.USERPROFILE + "/node_modules/playwright-core");
+  return chromium.launch({ executablePath: process.env.NUETHUB_CHROME_PATH ??
+    "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+}
+
+export async function workspacePage(browser, app, account, width, height) {
+  assert.equal(new URL(app).hostname,"127.0.0.1", "Browser QA must use a local server");
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  const faults = [];
+  page.on("pageerror", (error) => faults.push(error.message));
+  const nav = page.getByRole("navigation", { name: "Workspace" });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.goto(app + "/#workspace");
+  await page.getByLabel("Email", { exact: true }).fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await button("Sign in").click();
+  await nav.waitFor();
+  async function snapshot(path) {
+    assert.deepEqual(faults, [], "Browser page errors");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Page exceeds viewport width");
+    await page.screenshot({ path });
+  }
+  return { context, page, nav, button, snapshot };
+}

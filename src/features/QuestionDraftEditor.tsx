@@ -47,14 +47,15 @@ function BlockField({ label, input, onChange, compact = false }: {
   );
 }
 
-export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, onSave, onClose }: {
+export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, onSave, onClose, fixedSubject, topicRequired = true }: {
   taxonomy: Taxonomy; saved?: EditorialDraft; snapshotId?: string;
   busy: boolean; error?: string;
+  fixedSubject?: string; topicRequired?: boolean;
   onSave: (draft: EditorialDraft, request: string) => void;
   onClose: () => void;
 }) {
-  const subjects = taxonomy.subjects.filter((subject) => subject.active);
-  const [subject, setSubject] = useState(saved?.subject_id ?? subjects[0]?.id ?? "");
+  const subjects = taxonomy.subjects.filter((subject) => subject.active && (!fixedSubject || subject.id === fixedSubject));
+  const [subject, setSubject] = useState(saved?.subject_id ?? fixedSubject ?? subjects[0]?.id ?? "");
   const [topic, setTopic] = useState(saved?.topic_id ?? "");
   const [prompt, setPrompt] = useState(saved ? encode(saved.prompt_blocks) : plain());
   const [explanation, setExplanation] = useState(saved ? encode(saved.explanation_blocks) : plain());
@@ -122,7 +123,7 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
           </label>
         </div>
         <label className="field">Topic
-          <select value={topic} onChange={(event) => setTopic(event.currentTarget.value)} required>
+          <select value={topic} onChange={(event) => setTopic(event.currentTarget.value)} required={topicRequired}>
             <option value="">Select topic</option>
             {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.title}</option>)}
           </select>

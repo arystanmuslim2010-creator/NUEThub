@@ -59,6 +59,9 @@ export type Database = {
 "admin_publish":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_publish_path":
+{ Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
+                           },
 "admin_question_list":
 { Args: { "after_id"?: string,"archive_only"?: boolean,"page_size"?: number,"parent_id"?: string,"scope": string }; Returns: Json
                            },
@@ -71,20 +74,32 @@ export type Database = {
 "admin_restore":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_review_path":
+{ Args: { "expected_revision": number,"ordered_stage_ids": (string)[],"path_id": string,"reason": string }; Returns: Json
+                           },
 "admin_review_publish":
 { Args: { "entity_id": string,"entity_kind": string,"expected_revision": number,"operation"?: string,"reason": string,"semantic_change"?: boolean,"source_revision_id"?: string }; Returns: Json
                            },
 "admin_revoke_grant":
 { Args: { "grant_id": string,"reason": string,"request_id": string }; Returns: Json
                            },
+"admin_save_path":
+{ Args: { "expected_revision": number,"path_id"?: string,"request_id": string,"subject_id": string,"title": string }; Returns: Json
+                           },
 "admin_save_question_draft":
 { Args: { "draft": Json,"expected_revision": number,"question_id": string,"request_id": string }; Returns: Json
+                           },
+"admin_save_stage":
+{ Args: { "access_tier": string,"description": string,"expected_revision": number,"path_id": string,"question_ids": (string)[],"request_id": string,"stage_id"?: string,"threshold_bp": number,"title": string }; Returns: Json
                            },
 "admin_save_taxonomy":
 { Args: { "changes": Json,"expected_revision": number,"kind": string,"request_id": string,"target_id"?: string }; Returns: Json
                            },
 "admin_set_account_state":
 { Args: { "expected_revision": number,"reason": string,"request_id": string,"state": string,"target": string }; Returns: Json
+                           },
+"admin_stage_list":
+{ Args: { "path_id"?: string }; Returns: Json
                            },
 "admin_taxonomy_list":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -124,6 +139,9 @@ export type Database = {
                            },
 "get_me":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_path":
+{ Args: { "subject_id": string }; Returns: Json
                            },
 "practice_asset_location":
 { Args: { "asset_id": string,"item_id": string,"purpose": string,"session_id": string }; Returns: Json

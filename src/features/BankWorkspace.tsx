@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuestionContent } from "../components/QuestionContent";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
-import { btn, tag } from "../components/ui";
+import { btn, header, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { practiceQuestionAssetUrl, uuid } from "../services/supabase/content";
 import {
@@ -11,10 +11,15 @@ import {
 } from "../services/supabase/practice";
 import { BankView, type BankFilter } from "./BankView";
 import { PracticeScoreView, PracticeView } from "./PracticeView";
+import type { PracticeEntry } from "./PathWorkspace";
 
 const defaults: Record<BankFilter, string> = { subject: "all", topic: "all", difficulty: "all", status: "all", search: "" };
 const tone = { unseen: "", first_correct: "good", incorrect: "bad", corrected: "mixed" };
 const subjectNames = { math: "Mathematics", ct: "Critical Thinking", ps: "Problem Solving" };
+const adaptiveLabels: Record<string, string> = {
+  weak_topic: "Topic to strengthen", previously_wrong: "Previously missed", untested_question: "Untested question",
+  new_topic: "New topic", spaced_review: "Spaced review", eligible_review: "Further practice",
+};
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "Try again.";
 type Taxonomy = Awaited<ReturnType<typeof getBankTaxonomy>>;
 type History = Awaited<ReturnType<typeof getPracticeHistory>>;
@@ -34,7 +39,7 @@ function toFilters(state: Record<BankFilter, string>): BankFilters {
   };
 }
 
-export function BankWorkspace() {
+export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onReturn?: () => void }) {
   const [filters, setFilters] = useState(defaults);
   const [cursorStack, setCursorStack] = useState<BankCursor[]>([]);
   const [data, setData] = useState<BankPage>(null);
@@ -52,6 +57,7 @@ export function BankWorkspace() {
   const [notice, setNotice] = useState("");
   const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
   const pending = useRef(false);
+  const launched = useRef<PracticeEntry>(null);
   const retry = useRef<() => void>(null);
   const cursor = cursorStack.at(-1);
   const sessionId = session?.id;
@@ -66,7 +72,7 @@ export function BankWorkspace() {
     practiceQuestionAssetUrl(id, sessionId, itemId, "explanation", signal), [sessionId, itemId]);
 
   useEffect(() => {
-    if (sessionId) return;
+    if (sessionId || entry) return;
     const operation = new AbortController();
     setLoading(true);
     getBankPage(toFilters(filters), cursor, operation.signal).then((page) => {
@@ -81,7 +87,7 @@ export function BankWorkspace() {
       if (!operation.signal.aborted) setLoading(false);
     });
     return () => operation.abort();
-  }, [filters, cursor, loadKey, sessionId]);
+  }, [filters, cursor, loadKey, sessionId, entry]);
 
   useEffect(() => {
     if (sessionId) return;
@@ -147,16 +153,36 @@ export function BankWorkspace() {
     });
   }
 
+  useEffect(() => {
+    if (!entry || launched.current === entry) return;
+    launched.current = entry;
+    if ("start" in entry) start(entry.start);
+    else run(async () => {
+      const snapshot = await resumePracticeSession(entry.sessionId);
+      if (!snapshot) throw new ApiError("NOT_FOUND");
+      open(snapshot);
+    });
+  }, [entry]);
+
   function finish(confirm = false) {
     const request = crypto.randomUUID();
     run(async () => open(await finishPracticeSession(session, confirm, request)), (cause) => {
       if (cause.code !== "CONFIRM_UNANSWERED") return false;
+      if (session.mode === "fixed") {
+        setError("Check all answers before finishing this fixed stage.");
+        return true;
+      }
       setDialog({ kind: "finish" });
       return true;
     });
   }
 
   function back() {
+    if (onReturn) {
+      onReturn();
+      window.scrollTo(0, 0);
+      return;
+    }
     setSession(null);
     setDialog(null);
     setError("");
@@ -175,7 +201,7 @@ export function BankWorkspace() {
   const actionStatus = error ? (
     <div className="notice" role="alert">
       {error} {retry.current ? btn("Retry", retry.current, "outline smallbtn", { disabled: busy }) :
-        session ? btn("Reload saved session", reloadPractice, "outline smallbtn", { disabled: busy }) :
+        session ? btn("Reload saved session", reloadPractice, "outline smallbtn", { disabled: busy }) : entry ? null :
         btn("Reload", () => { setError(""); setLoadKey((key) => key + 1); }, "outline smallbtn")}
     </div>
   ) : notice ? <div className="notice" role="status">{notice}</div> : null;
@@ -184,16 +210,22 @@ export function BankWorkspace() {
   const visibleSubjects = taxonomy?.subjects ?? [];
   const visibleTopics = taxonomy?.topics.filter((topic) => filters.subject === "all" || topic.subjectId === filters.subject) ?? [];
   const bankAccess = data?.access.features.find((range) => range.code === "bank");
+  const selectionReason = session?.adaptiveReasons.find((reason) => reason.questionId === item?.question?.id);
 
   return (
     <>
       {session ? session.status === "completed" && session.score && !reviewing ? (
-        <PracticeScoreView {...session.score} returnTo="Question Bank" onBack={back}
+        <PracticeScoreView {...session.score} returnTo={entry ? "Practice Path" : "Question Bank"} onBack={back}
+          stageNotice={session.mode === "fixed" ? session.score.stagePassed ? "Milestone completed." :
+            (session.thresholdBp / 100).toLocaleString() + "% is required to complete this milestone." : undefined}
           onReview={() => { setReviewIndex(0); setReviewing(true); }} />
       ) : (
-        <PracticeView title={session.mode === "generated" ? "Custom practice" : "Question Bank"} index={index}
+        <PracticeView title={{ bank: "Question Bank", generated: "Custom practice", fixed: session.stageTitle ?? "Fixed stage",
+          adaptive: "Adaptive practice" }[session.mode]} index={index}
           status={actionStatus ?? (session.status !== "open" ?
-            <div className="notice" role="status">This session is {session.status}. Checked answers remain in your history.</div> : null)}
+            <div className="notice" role="status">This session is {session.status}. Checked answers remain in your history.</div> :
+            selectionReason ? <div className="notice">{adaptiveLabels[selectionReason.reason] ?? "Adaptive practice"}
+              {" · "}{selectionReason.evidence < 5 ? "Limited topic evidence" : selectionReason.evidence + " previous questions"}</div> : null)}
           onJump={(next) => {
             if (session.status !== "open" || reviewing) { setReviewing(true); setReviewIndex(next); }
             else {
@@ -244,6 +276,14 @@ export function BankWorkspace() {
             });
           }}
         />
+      ) : entry ? (
+        <div className="wrap">
+          {header("Practice session", "Practice Path", "")}
+          <div className="card stack">
+            {actionStatus ?? <p role="status">{dialog ? "Choose how to continue." : "Loading your practice session…"}</p>}
+            {btn("Return to Practice Path", back, "outline", { disabled: busy })}
+          </div>
+        </div>
       ) : (
         <BankView filters={filters} onFilter={changeFilter} onReset={() => {
           setFilters(defaults); setCursorStack([]); setData(null); setError(""); setLoadKey((key) => key + 1);

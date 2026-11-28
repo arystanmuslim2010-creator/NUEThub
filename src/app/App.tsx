@@ -4,9 +4,12 @@ import type { Page, AdminTab } from "../domain/types";
 import type { WorkspaceAccount } from "../services/supabase/account";
 import { ProfilePage } from "../features/profile";
 import { OwnerTools } from "../features/OwnerTools";
+import type { PracticeEntry } from "../features/PathWorkspace";
 
 const BankWorkspace = lazy(async () => ({ default: (await import("../features/BankWorkspace")).BankWorkspace }));
 const StaffBankWorkspace = lazy(async () => ({ default: (await import("../features/StaffBankWorkspace")).StaffBankWorkspace }));
+const PathWorkspace = lazy(async () => ({ default: (await import("../features/PathWorkspace")).PathWorkspace }));
+const StaffPathWorkspace = lazy(async () => ({ default: (await import("../features/StaffPathWorkspace")).StaffPathWorkspace }));
 
 const students: [Page, string][] = [
   ["dashboard", "Dashboard"],
@@ -48,8 +51,10 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
   error: string;
 }) {
   const staff = account.roles.some((role) => role !== "student");
+  const publisher = account.roles.includes("admin") || account.roles.includes("owner");
   const [page, setPage] = useState<Page>(students.some(([id]) => id === initialPage) ? initialPage : "dashboard");
   const [adminTab, setAdminTab] = useState<AdminTab>("overview");
+  const [practiceEntry, setPracticeEntry] = useState<PracticeEntry>(null);
   const nav = useRef<HTMLElement>(null);
   const admin = staff && page === "admin";
   const active = admin ? adminTab : page === "admin" ? "dashboard" : page;
@@ -68,6 +73,7 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
   }, [active, admin]);
 
   function selectPage(next: Page) {
+    setPracticeEntry(null);
     setPage(next);
     window.scrollTo(0, 0);
   }
@@ -103,6 +109,11 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
           <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} />
         ) : active === "bank" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}><BankWorkspace /></Suspense>
+        ) : active === "path" && !admin ? (
+          <Suspense fallback={<p className="wrap" role="status">Loading Practice Path…</p>}>
+            {practiceEntry ? <BankWorkspace entry={practiceEntry} onReturn={() => setPracticeEntry(null)} /> :
+              <PathWorkspace onPractice={setPracticeEntry} />}
+          </Suspense>
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
@@ -110,10 +121,11 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
               ? <OwnerTools />
               : admin && (active === "bank" || active === "archive")
                 ? <Suspense fallback={<p role="status">Loading questions…</p>}>
-                    <StaffBankWorkspace key={active} archive={active === "archive"}
-                      publisher={account.roles.includes("admin") || account.roles.includes("owner")} />
+                    <StaffBankWorkspace key={active} archive={active === "archive"} publisher={publisher} />
                   </Suspense>
-                : <section className="card"><p role="status">This section is not available yet.</p></section>}
+                : admin && active === "path" ? (
+                  <Suspense fallback={<p role="status">Loading stages…</p>}><StaffPathWorkspace publisher={publisher} /></Suspense>
+                ) : <section className="card"><p role="status">This section is not available yet.</p></section>}
           </div>
         )}
         {error && <p className="wrap" role="alert">{error}</p>}
