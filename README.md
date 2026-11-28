@@ -8,7 +8,7 @@ This is the **working React migration of the approved NUEThub scroll-driven land
 
 ## Run
 
-Use Node 24.15+ (tested with 24.22.3), or Node 22.22.2+. AXIOM currently pins major 22; check the required minor version before merging.
+Use Node 24.22.3. The project and CI read this version from `.node-version`.
 
 ```sh
 npm ci
@@ -20,6 +20,8 @@ npm test
 npm run build
 npm run preview
 ```
+
+For local Supabase, install the pinned CLI with `npm ci`. See the [T04 environment checks](docs/implementation/STATUS.md#t04--локальное-окружение-и-ci) for the local startup and reset commands.
 
 Vite + React 19 + TypeScript + Tailwind CSS 4. The approved landing CSS, font assets, workspace layout and responsive breakpoints are preserved. The workspace now uses the approved forest-green / muted-olive palette in light and dark modes. Tailwind theme and utilities are configured without Preflight to avoid layout resets. Production builds output to `dist/`.
 

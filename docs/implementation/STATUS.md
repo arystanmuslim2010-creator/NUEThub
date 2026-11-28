@@ -1,0 +1,133 @@
+# Implementation Status · NUEThub v1.0
+
+28 ноября 2026 · Владелец разрешил автономную реализацию M0–M5 с последовательной приёмкой и отдельным Git-коммитом каждого этапа. M6 требует отдельного разрешения. Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Пункты T01–T48 и обязательные проверки определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md).
+
+## M0 · Architecture & Baseline Audit
+
+| ID | Задача | Критерий приёмки | Статус / доказательство |
+|---|---|---|---|
+| T01 | Исходный baseline | Чистый npm ci, typecheck, 19 тестов, build. Chromium 1440/768/390, сравнение с reference, пять сцен, обратный скролл | Команды пройдены в чистой копии на Node 24.22.3. Chromium baseline пройден на всех трёх ширинах |
+| T02 | Инвентаризация AXIOM | Проверенная ревизия, пути, RPC, зависимости/ограничения, review grants | Выполнено статически на 8bc181e. Изолированная DB-валидация адаптированных SQL запланирована в соответствующих этапах |
+| T03 | Порядок migrations и DTO | Новая последовательность без legacy course/lesson, приватные ключи, роли, quota/leases и покрытия тестами | План 001–013 утверждён |
+| T04 | Ledger и repeatable local/CI scaffolding | Журнал, безопасный .env.example, воспроизводимый dev, локальный Supabase и CI checks без production secrets | Локальные проверки пройдены. Открыт hosted-прогон GitHub Actions на ветке NUEThub |
+| T05 | Границы beta и launch | D01–D10 сохранены, P01–P21 конфигурируемые, L01–L08 обозначены, платежи по отдельному разрешению | Утверждены диапазон 1–10000 bps, lifetime mock preview на аккаунт, free Vocabulary 5 минут и Premium 5/10. Для M1 заданы TEST billing и начальный recent MFA 10 минут |
+
+Правило перехода M0 → M1 — пройти T04. Для staging разрешён существующий отдельный проект NUEThub в Supabase после проверки его идентификатора. Готовность коммерческого запуска оценивается отдельно по L01–L08.
+
+## Доказательства baseline
+
+- Node 24.22.3 / npm 11.9.0. Чистый `npm ci --offline --cache <local npm cache>`, `npm run typecheck`, `npm test` (19/19) и `npm run build` прошли на архиве tracked-файлов 002b1d6. `npm ls --depth=0` чистый.
+- В корне точный clean install блокируют загруженные нативные файлы Windows. Частичную npm-установку восстановили из чистой копии с тем же lockfile, без остановки чужих процессов. Терминальный Node 25 не подходит под engines Vitest/jsdom.
+- Повторный прогон в корне после очистки временной копии подтвердил typecheck, 19/19 и build. Сравнение сборок выявило один дополнительный неиспользуемый CSS-класс `.contents`: Tailwind обнаруживает ключ `contents` в конфигурации GitHub Actions. Содержимое JS и исходники UI совпадают с baseline. TOML и YAML проверены синтаксически. Ограниченный локальный поиск распространённых сигнатур credentials совпадений не дал.
+- Chromium 158.0.8127.37 через Playwright, production bundle, viewport 1440×1000, 768×900, 390×844. Пять активных сцен совпали с HTML на всех ширинах. Обратный native scroll с 78% до 7% прошёл через промежуточные положения и достиг 7% с погрешностью до 0,4 п.п. Проверены reduced-motion layout, 7 student / 8 admin пунктов, dark Profile, отсутствие document overflow на проверенных видах и JS page errors. Сравнение снимков охватывало desktop hero, mobile Mock и структуру Dashboard на трёх ширинах. Таймер в кадре и вертикальные отступы различаются, зелёная палитра/бренд workspace утверждены отдельно от старого HTML. Полный pixel diff не проводился. Числа и 48 PNG сохранены локально в `coverage/m0/`.
+- Для backend QA фиксировать среду, коммит, synthetic fixture IDs, команду, ожидание/факт и артефакт. Изолированные staging OAuth и Email, production grants, DB гонки и проверка провайдера относятся к своим этапам.
+
+## T04 · локальное окружение и CI
+
+- Docker Desktop context `desktop-linux`, Docker Engine 29.8.0, Linux backend. Проверка Docker из обычной песочницы вернула permission denied. Команды Docker прошли после разрешения на локальный вызов. Стек привязан к project ID `nuethub-local`. Первый запуск выявил занятый стандартный порт Analytics 54327. После переноса Vector продолжал перезапускаться из-за недоступного Docker log listener. Локальный сбор Docker-логов выключен. Конфиг NUEThub использует отдельные порты DB 55422, Studio 55423, Mailpit 55424 и Edge inspector 58083. Существующие локальные стеки не останавливались.
+- Node `24.22.3` в `.node-version`, Supabase CLI `3.4.0` в `devDependencies` и lockfile, Postgres major `17` в локальном конфиге. Версии и метаданные исходных пакетов сохранены. CLI использует собственный локальный каталог состояния и отключённую телеметрию для проверок T04.
+- Финальный конфиг запустил локальные DB, Auth, Storage, Realtime, Kong, Mailpit и Studio. Два последовательных `db reset --no-seed` с явно заданной рабочей папкой сообщили цель `local 127.0.0.1:55422`. В каждом прогоне контрольная таблица с записью 42 исчезла, `auth.users` и `storage.buckets` восстановились, число пользователей и таблиц `public` вернулось к нулю. PostgreSQL 17.12. После проверки остановлен только `nuethub-local`. Удалённых reset не было.
+- Чистый Windows x64 `npm ci` по окончательному lockfile установил 94 пакета и воспроизвёл CLI 3.4.0. Финальный `typecheck`, `npm test` (19/19) и `npm run build` прошли. Имена CSS/JS артефактов совпали с корневым M0 baseline. Исходники фронтенда и тестов совпадают с базовой ревизией.
+- `actionlint 1.7.12` проверил `.github/workflows/frontend-baseline.yml`. `Gitleaks 8.30.1` проверил историю и локальный набор файлов. Контрольный архив с синтетическим токеном завершился кодом 1 и скрытым значением. Проверены контрольные суммы бинарников Windows и Linux-архива Gitleaks для CI. Workflow выполняет redacted scan истории и снапшота перед чистой установкой, typecheck, тестами и сборкой.
+- Hosted GitHub Actions ожидает публикации проверяемой ветки и запуска `Frontend baseline` на pull request. Локальный lint и команды job прошли отдельно от hosted runner. Ветка и pull request в origin не создавались. [GitHub Actions events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+
+Воспроизведение локального запуска из PowerShell после переключения на Node 24.22.3 и включения Docker Desktop:
+
+```powershell
+Set-Location C:\NUEThub
+npm ci
+$env:SUPABASE_HOME = Join-Path $PWD 'coverage/nuethub-supabase-home'
+$env:SUPABASE_TELEMETRY_DISABLED = '1'
+npm exec -- supabase --version
+npm exec -- supabase start
+npm exec -- supabase db reset --no-seed
+```
+
+Последняя команда очищает локальный стек, выбранный в рабочем каталоге NUEThub. CLI v3 работает локально по умолчанию. [Supabase CLI v3](https://supabase.com/changelog/supabase-cli-v3)
+
+Файлы T04 — `.node-version`, `package.json`, `package-lock.json`, `README.md`, `.gitignore`, `.github/workflows/frontend-baseline.yml`, `supabase/config.toml` и этот журнал. Публичные env placeholders находятся в `.env.example`. SQL-миграции начнутся в T06.
+
+Для hosted-проверки опубликовать эти изменения вместе с материалами M0 в отдельной ветке `codex/t04` в существующем репозитории NUEThub. Открыть обычный pull request `codex/t04 → main`. В разделе Checks должен пройти `Frontend baseline / frontend`, включая `Scan Git history and checked-out files for secrets`. Для T04 достаточно ссылки на успешный run с ожидаемым commit SHA. Merge и подключение NUEThub-staging в этой проверке не требуются.
+
+## M1 — Foundation, Auth, Freemium (T06–T13)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T06 | Dev DB schemas, accounts, profiles, roles, consent, status | Clean migration reset, verified user bootstrap idempotent, RLS/grants tests anon/A/B/staff; no role escalation | Ожидает |
+| T07 | Supabase Google OAuth via configured staging client, email signup/password verification/reset | Full redirect/login/account linking test on real isolated staging; invalid callback/reset, signout/expired JWT; no production branding unless approved | Ожидает |
+| T08 | Auth guard, session/account caches, profile UI, real role switching | Direct protected route blocked; verified login restores data; admin nav only staff; logout clears private cache; landing public during outage | Ожидает |
+| T09 | Plan features/offers, quota counters, grant/lease helpers | Free vs premium verified on DB clock, paid expiry, feature gating, atomically reserved quota concurrency test | Ожидает |
+| T10 | Typed API adapter and error/async framework | Tests for idempotency, expected revision, 401/403/429, actor change, proper loading/retry/empty; no fallback demo data | Ожидает |
+| T11 | Billing provider abstraction + verified sandbox driver, checkout/event/state DB | Synthetic signed/duplicate/invalid/out-of-order events tested; checkout pending no access; provider not assumed; test driver impossible prod | Ожидает |
+| T12 | Upgrade/paywall + billing/profile/settings views styled consistently | User sees usage/reset/lock; plan flow in TEST not actual charges; no fake pricing; expiry retains history | Ожидает |
+| T13 | Admin restricted grant, audit, account export/delete request skeleton | Owner/MFA required for privilege or manual grant, audited; export/deletion worker gated on approved policy | Ожидает |
+
+**Gate M1:** cross-user/role/plan grants protected, quota race tests pass, real isolated OAuth + Email verification works. M1 may remain staging-only pending consent/SMTP config.
+
+## M2 — Content & Question Bank (T14–T21)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T14 | Exam sections/subjects/topics + question ownership/version/key schema | Bank/stage/mock ownership invariants, number concurrency/never reuse, safe MCQ validation | Ожидает |
+| T15 | Staff authoring + private media | Create/copy/edit, safe renderer math/image/table, reject invalid file, signed asset authorization; no learner key | Ожидает |
+| T16 | Publish/review/version/archive/restore/corrections | Revision pinning and reviewed manifests, reject stale, unchanged active/historical grades, audit correction | Ожидает |
+| T17 | CSV/JSON structured bank import | Preview per-row errors, rights/duplicate checks, commit all-or-nothing drafts, replay idempotent | Ожидает |
+| T18 | Numbered bank catalog/filter/facets | Paged number/status metadata; inaccessible text/assets not leaking; 10k synthetic data indexes | Ожидает |
+| T19 | Practice session start/resume/save/check/finish | Server grade, item refs, results, idempotency, cross-tab conflict, no full key payload | Ожидает |
+| T20 | Bookmark/report/moderation | Owner scope, correct revision, idempotent set/remove irrespective stale local state | Ожидает |
+| T21 | Frontend integration + bundle security | Bank & practice rendered using existing layout; free shared quota on disclosure, user-specific status; prod workspace no demo answer key or demo admin | Ожидает |
+
+**Gate M2:** student can register, see bank, solve question, close/relogin, resume/see real history. Unauthorized call cannot get protected prompt or any unattempted key. Editor can't publish. Import and publish real staging test and visual QA.
+
+## M3 — Hybrid Practice Path (T22–T26)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T22 | Staff path/stage editor; stage-owned content, version pin and reorder | Explicit per-stage threshold mandatory, no bank dependency, publish consistency, archive/restore | Ожидает |
+| T23 | Server fixed progression and completion | All checked + threshold, correct prereqs, no bypass/duplicate concurrent finish, completed stage remains after edit | Ожидает |
+| T24 | Adaptive evidence + deterministic selector | Reproducible eligible unique selection, weak/unseen/wrong/spaced buckets, no mock questions, enforce bank quota, handle insufficient pool | Ожидает |
+| T25 | Toggle, recommendations, resume and daily goals | ON/OFF persists and does not overwrite fixed progress; test independent subjects, in-flight switch, cross-device | Ожидает |
+| T26 | Integration/regression | Full fixed/failed/retry/next-stage/adaptive/free/premium scenario and 390/1440 comparison | Ожидает |
+
+**Gate M3:** both modes real data, settings and completion server-owned; no arbitrary unlock.
+
+## M4 — Exam Engine (T27–T34)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T27 | Versioned exam formats/papers/sections and reserved question ownership | Official-style full 2×30/3600s as config, one-section modes, draft/preview/publish | Ожидает |
+| T28 | Manual mock builder and import | Add/edit/reorder sections and questions, validate order/count/classification; invalid manifests rejected, no mock questions in Bank | Ожидает |
+| T29 | Start full/section/custom attempt | Pin all, current-section only, entitlement/preview lifetime quota atomic, one active; custom premium Bank-only | Ожидает |
+| T30 | Server timing and reconciliation | DB time, deadline, bounded between/auto-start, no offline grace, disconnected expiry logic, immutable completed sections | Ожидает |
+| T31 | Autosave selection/clear/flag/position and resume | Revision conflict and idempotency, lost response, cross-tab, reconnect, no keys/correctness | Ожидает |
+| T32 | Submit/finish/result/review | Atomic duplicate/race handling, raw per section, blank incorrect, only complete release, abandoned no keys, correction audit | Ожидает |
+| T33 | Frontend timers, lock/unsaved states and history | Existing Mock screens preserved; user sees real pending/saved, countdown from server, review/filter, raw score | Ожидает |
+| T34 | Integration and performance | 60-item full two-section accelerated test (config fixture), real 120 min config validated, timestamp boundaries, paid expiry lease, 390/1440 UI | Ожидает |
+
+**Gate M4:** full real mock on isolated staging, reload and two devices cannot reset timer, exact raw scores, no answer leakage.
+
+## M5 — Vocabulary, Dashboard, Analytics (T35–T40)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T35 | Staff word/context authoring versions/import/archive | Validation, source/rights, separate private keys, no unapproved content | Ожидает |
+| T36 | Due selector + 5/10 minute sessions | Free one 5-min session, word scope; resume deadline, due-first selection, no offline | Ожидает |
+| T37 | Recall/context separate events + review schedule | Known alone not mastered; repeated clicks no duplicate/schedule inflation; progress synced | Ожидает |
+| T38 | Analytics and score correction projections | Correct distinct/first-epoch metrics with null empty, mock kind separation, date/timing, verified event source | Ожидает |
+| T39 | Dashboard/Profile integration | Resume/daily goal/recommendation/actual progress, raw target goal, plan usage, theme | Ожидает |
+| T40 | End-to-end student/admin journeys | Cross-device and cross-account, free vs paid, mobile dark mode, no synthetic production stats | Ожидает |
+
+## M6 — Commercial integration, release readiness (T41–T48)
+
+| ID | Задача | Критерий приёмки | Статус |
+|---|---|---|---|
+| T41 | Owner-approved provider offer/price/currency/interval, payment/cancel/refund policy, test merchant | Confirm local recurring support, verified external provider documentation/account; do not activate before authorization | Ожидает |
+| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Ожидает |
+| T43 | Content readiness and owner audit | Authentic licensed question corpus, staff review and approved access flags; no synthetic content in prod catalog; source rights documented | Ожидает |
+| T44 | Privacy/terms/retention/support + auth production config | Owner/qualified review incl youth; validated export/delete, policy versions; verified Google/SMTP/domain/callback settings | Ожидает |
+| T45 | Full security, load and accessibility/visual QA | DB actual role/grant tests on staging, no unsafe public API/Storage/bundle keys, performance target measurement, 390/768/1440/Safari/Firefox/Chrome as supported | Ожидает |
+| T46 | Backups and recovery rehearsal, observability | Restore new isolated DB+storage, compare row/asset/key counts & RLS, ledger, reconcile deleted accounts and billing; documented RPO/RTO/incident runbook | Ожидает |
+| T47 | CI/CD + deployment plan | Cloudflare Pages separate env local/staging/prod, required VITE_SUPABASE_URL + publishable key/public app URL only, secrets server-side; exact redirects, immutable commit/digests, migration ledger staging matches, prod rollout/rollback owner-approved | Ожидает |
+| T48 | Release and acceptance | Owner authorizes go-live including payments; staging sandbox green, production smoke with approved test accounts and no unsanctioned purchases; monitor outage, verify entitlement, remove tests; report exact limitations | Ожидает |
+
+**Final GO gate:** functional QA all critical tests PASS, no Sev0/Sev1; real staging Auth/RLS/billing sandbox and restore verified; approved licensed content/terms/provider/pricing; current official format checked; no production changes until written owner approval. Public paid launch unavailable until T41/T42/T44/T46. Public free beta may be independently approved with billing disabled and appropriate privacy/auth/content/recovery verified.
