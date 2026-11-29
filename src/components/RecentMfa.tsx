@@ -2,7 +2,7 @@ import { useState } from "react";
 import { prepareAuthenticator, verifyAuthenticator } from "../services/supabase/mfa";
 import { btn } from "./ui";
 
-export function RecentMfa({ onVerified }: { onVerified: () => void }) {
+export function RecentMfa({ onVerified, allowEnrollment = false }: { onVerified: () => void; allowEnrollment?: boolean }) {
   const [factor, setFactor] = useState<{ id: string; qr?: string }>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -15,7 +15,8 @@ export function RecentMfa({ onVerified }: { onVerified: () => void }) {
     finally { setBusy(false); }
   }
   return <div className="notice stack">
-    {!factor ? btn("Verify with authenticator", () => void run(async () => setFactor(await prepareAuthenticator())),
+    {!factor ? btn(allowEnrollment ? "Set up or verify authenticator" : "Verify with authenticator",
+      () => void run(async () => setFactor(await prepareAuthenticator(allowEnrollment))),
       "outline smallbtn", { type: "button", disabled: busy }) : (
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();

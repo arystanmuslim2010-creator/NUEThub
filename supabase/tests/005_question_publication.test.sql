@@ -1,6 +1,6 @@
 begin;
 set local search_path = public, extensions;
-select plan(25);
+select plan(33);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('c0000000-0000-4000-8000-000000000001', 'test-content-admin@example.invalid', now()),
@@ -113,5 +113,28 @@ select is((select count(*) from nuet_private.question_versions where question_id
   and immutable_at is not null and semantic_epoch = 1), 2::bigint, 'both historical releases preserve first-evidence epoch');
 select is((select count(*) from nuet_private.audit_logs where resource_id = current_setting('fixture.id')::uuid
   and action in ('question.publish','question.archive','question.restore')), 4::bigint, 'successful reviewed actions are audited once');
+
+update auth.mfa_amr_claims set created_at=now()-interval '45 minutes',updated_at=now()-interval '45 minutes'
+  where session_id='c1000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,8,gen_random_uuid())#>>'{error,code}',
+  'REVISION_CONFLICT','single Publish action rejects a stale revision');
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,9,'c7000000-0000-4000-8000-000000000010')
+  #>>'{data,revision}','10','older verified MFA session publishes ordinary content without reason');
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,9,'c7000000-0000-4000-8000-000000000010')
+  #>>'{data,revision}','10','one-click Publish retry returns the same receipt');
+select is(nuet_api.admin_save_question_draft(current_setting('fixture.id')::uuid,
+  current_setting('fixture.publication_draft')::jsonb||'{"license":"Changed external license"}',10,gen_random_uuid())
+  #>>'{data,revision}','11','license change remains a new draft');
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,11,gen_random_uuid())#>>'{error,code}',
+  'REASON_REQUIRED','sensitive license change cannot use the standard publication reason');
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,11,gen_random_uuid(),reason=>'Document changed rights')
+  #>>'{error,code}','MFA_REQUIRED','sensitive revision requires recent MFA even when already signed in with MFA');
+select is(nuet_api.admin_review_publish('question',current_setting('fixture.id')::uuid,11,'Sensitive archive','archive')
+  #>>'{error,code}','MFA_REQUIRED','archive still requires recent MFA');
+set local "request.jwt.claims" = '{"sub":"c0000000-0000-4000-8000-000000000002","session_id":"c1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
+select is(nuet_api.publish_content('question',current_setting('fixture.id')::uuid,11,gen_random_uuid())
+  #>>'{error,code}','PERMISSION_DENIED','editor cannot bypass publisher role through single action');
+reset role;
 select * from finish();
 rollback;

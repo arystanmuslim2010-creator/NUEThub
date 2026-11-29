@@ -2,6 +2,12 @@ begin;
 set local search_path=public,extensions;
 select no_plan();
 
+-- Compatibility coverage for sessions issued before UAT-01.
+create function pg_temp.start_legacy_vocab(mode text,minutes integer,request_id uuid) returns jsonb
+language sql security definer set search_path=''
+return nuet_private.issue_vocab(mode,minutes,request_id,true);
+grant execute on function pg_temp.start_legacy_vocab(text,integer,uuid) to authenticated;
+
 insert into auth.users(id,email,email_confirmed_at) values
   ('cc000000-0000-4000-8000-000000000001','vocab-qa-staff@example.invalid',now()),
   ('cc000000-0000-4000-8000-000000000002','vocab-qa-free@example.invalid',now()),
@@ -70,8 +76,8 @@ select is(nuet_api.get_analytics()#>'{data,practice,firstAccuracy}','null'::json
 select is(nuet_api.get_analytics(30)#>>'{error,code}','PLAN_REQUIRED','advanced filtering requires Premium');
 select is(nuet_api.vocab_page()#>>'{data,items,0,term}','Local vocabulary fixture','catalog returns only published eligible words');
 select is(jsonb_array_length(nuet_api.vocab_page()#>'{data,items}'),1,'Premium word is absent from the Free catalog');
-select is(nuet_api.start_vocab('mixed',10,gen_random_uuid())#>>'{error,code}','PLAN_REQUIRED','Free may not start 10 minutes');
-select set_config('fixture.session',(nuet_api.start_vocab('mixed',5,'cc700000-0000-4000-8000-000000000001')->'data')::text,true) is not null;
+select is(pg_temp.start_legacy_vocab('mixed',10,gen_random_uuid())#>>'{error,code}','PLAN_REQUIRED','Free may not start 10 minutes');
+select set_config('fixture.session',(pg_temp.start_legacy_vocab('mixed',5,'cc700000-0000-4000-8000-000000000001')->'data')::text,true) is not null;
 select set_config('fixture.session_id',current_setting('fixture.session')::jsonb->>'id',true) is not null;
 select set_config('fixture.item_id',current_setting('fixture.session')::jsonb#>>'{items,0,itemId}',true) is not null;
 select set_config('fixture.context_id',current_setting('fixture.session')::jsonb#>>'{items,0,context,id}',true) is not null;
@@ -79,9 +85,9 @@ select is((current_setting('fixture.session')::jsonb->>'deadline')::timestamptz-
   (current_setting('fixture.session')::jsonb->>'startedAt')::timestamptz,interval '5 minutes','server pins exactly five minutes');
 select ok(current_setting('fixture.session') not like '%after reveal%' and current_setting('fixture.session') not like '%after context check%',
   'session payload hides definitions and context explanation');
-select is(nuet_api.start_vocab('mixed',5,'cc700000-0000-4000-8000-000000000001')#>>'{data,id}',
+select is(pg_temp.start_legacy_vocab('mixed',5,'cc700000-0000-4000-8000-000000000001')#>>'{data,id}',
   current_setting('fixture.session_id'),'start replay keeps the original session and quota');
-select is(nuet_api.start_vocab('mixed',5,gen_random_uuid())#>>'{error,code}','ACTIVE_SESSION','one open vocabulary session per account');
+select is(pg_temp.start_legacy_vocab('mixed',5,gen_random_uuid())#>>'{error,code}','ACTIVE_SESSION','one open vocabulary session per account');
 select is(nuet_api.get_dashboard()#>>'{data,resume,vocab}',current_setting('fixture.session_id'),'dashboard uses the canonical resume ID');
 select is(nuet_api.rate_recall(current_setting('fixture.session_id')::uuid,current_setting('fixture.item_id')::uuid,true,gen_random_uuid())
   #>>'{error,code}','VALIDATION_ERROR','recall cannot be saved before reveal');
@@ -100,14 +106,14 @@ select is(nuet_api.check_context(current_setting('fixture.session_id')::uuid,cur
   #>>'{error,code}','ALREADY_CHECKED','new request cannot overwrite the saved context grade');
 select is(nuet_api.finish_vocab(current_setting('fixture.session_id')::uuid,gen_random_uuid())#>>'{data,result,contextAnswered}','1',
   'finish exposes the acknowledged count only');
-select is(nuet_api.start_vocab('mixed',5,gen_random_uuid())#>>'{error,code}','QUOTA_EXCEEDED','second Free session is denied on the same service day');
+select is(pg_temp.start_legacy_vocab('mixed',5,gen_random_uuid())#>>'{error,code}','QUOTA_EXCEEDED','second Free session is denied on the same service day');
 
 set local "request.jwt.claims"='{"sub":"cc000000-0000-4000-8000-000000000003","session_id":"cc100000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
 select nuet_api.account_bootstrap(gen_random_uuid())->>'ok' as bootstrap_premium;
 select is(nuet_api.resume_vocab(current_setting('fixture.session_id')::uuid)#>>'{error,code}','NOT_FOUND','other accounts cannot resume the session');
 select is(nuet_api.get_analytics(30)#>>'{data,days}','30','advanced time period works for Premium');
 select is(nuet_api.vocab_summary()#>>'{data,mastered}','0','other account cannot see learner progress');
-select set_config('fixture.paid',(nuet_api.start_vocab('context',10,gen_random_uuid())->'data')::text,true) is not null;
+select set_config('fixture.paid',(pg_temp.start_legacy_vocab('context',10,gen_random_uuid())->'data')::text,true) is not null;
 select is(jsonb_array_length(current_setting('fixture.paid')::jsonb->'items'),2,'Premium session includes both tiers');
 select is(current_setting('fixture.paid')::jsonb#>'{items,0,term}','null'::jsonb,'context-only hides identifying term before grading');
 select is(current_setting('fixture.paid')::jsonb#>'{items,1,context}','null'::jsonb,'snapshot hides context of other pins');
@@ -133,7 +139,7 @@ declare
   snapshot jsonb; item jsonb; session_id uuid; item_id uuid; context_id uuid;
   result jsonb; response jsonb; replay uuid:=gen_random_uuid();
 begin
-  snapshot:=nuet_api.start_vocab(mode,5,gen_random_uuid())->'data';
+  snapshot:=pg_temp.start_legacy_vocab(mode,5,gen_random_uuid())->'data';
   session_id:=(snapshot->>'id')::uuid;
   if session_id is null then raise exception 'Voucher fixture could not start'; end if;
   if target_word is not null and (snapshot#>>'{items,0,wordId}')::uuid<>target_word then

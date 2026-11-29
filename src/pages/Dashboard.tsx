@@ -102,7 +102,7 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
               <div className="eyebrow" style={{ color: "#c3d1bf" }}>5-minute reset</div>
               <h2 style={{ marginTop: 14, fontSize: 30 }}>One word at a time.</h2>
               <p className="muted" style={{ margin: "10px 0 22px" }}>Review high-value vocabulary and use it in exam-style contexts.</p>
-              <div className="metric" style={{ marginTop: 0 }}>{data.vocabulary.mastered} <small style={{ color: "#b8c9b2" }}>mastered</small></div>
+              <div className="metric" style={{ marginTop: 0 }}>{data.vocabulary.learned} <small style={{ color: "#b8c9b2" }}>known or learned</small></div>
               <p className="small muted">{data.vocabulary.due} due for review</p>
               {btn(<>Start quick session {icon("arrow", 15)}</>, () => navigate({ page: "vocab", quick: true }), "light")}
             </div>

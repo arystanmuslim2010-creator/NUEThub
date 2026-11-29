@@ -233,6 +233,9 @@ export type Database = {
 "public_offers":
 { Args: { "locale"?: string }; Returns: Json
                            },
+"publish_content":
+{ Args: { "entity_id": string,"expected_revision": number,"kind": string,"reason"?: string,"request_id": string,"semantic_change"?: boolean,"stage_ids"?: (string)[] }; Returns: Json
+                           },
 "question_asset_store":
 { Args: { "actor": string,"byte_count": number,"digest_hex": string,"height": number,"request_id": string,"stored": boolean,"width": number }; Returns: Json
                            },

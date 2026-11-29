@@ -45,6 +45,11 @@ const result={ browser:browser.version(),viewports:[1440,390],imports:0,fullScor
 try {
   const staff=await workspacePage(browser,app,admin,1440,1000);
   await staff.button("Admin ↗").click();
+  await staff.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await staff.button("Set up or verify authenticator").click();
+  await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
+  await staff.button("Verify").click();
+  await staff.page.getByText("Authenticator verified for this session.").waitFor();
   await staff.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
   const row=staff.page.getByRole("row").filter({hasText:title});
   await row.getByRole("button",{name:"Import paper",exact:true}).click();
@@ -57,17 +62,10 @@ try {
   await staff.button("Create mock draft").click();
   await staff.page.getByText("Mock draft imported.").waitFor();
   result.imports=60;
-  await row.getByRole("button",{name:"Review publication",exact:true}).click();
-  await staff.page.getByLabel("Reason",{exact:true}).fill("Release synthetic browser fixture");
-  await staff.button("Prepare review").click();
-  await staff.button("Verify with authenticator").click();
-  await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
-  await staff.button("Verify").click();
-  await staff.page.getByText("Verification complete. Repeat the requested action.").waitFor();
-  await staff.button("Prepare review").click();
-  await staff.page.getByText("Mathematics · 30 questions · 60 minutes").waitFor();
+  await row.getByRole("button",{name:"Publish",exact:true}).click();
+  const dialog=staff.page.getByRole("dialog",{name:"Publish mock"});
   await staff.snapshot(output+"/1440-staff-review.png");
-  await staff.button("Confirm publication").click();
+  await dialog.getByRole("button",{name:"Publish",exact:true}).click();
   await staff.page.getByText("Mock published.").waitFor();
   await staff.context.close();
 

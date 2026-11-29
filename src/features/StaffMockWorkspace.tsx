@@ -1,3 +1,5 @@
+import { PublicationReason } from "../components/PublicationReason";
+import { publishContent } from "../services/supabase/publication";
 import { useEffect,useMemo,useRef,useState } from "react";
 import { OrderedSelection } from "../components/OrderedSelection";
 import { QuestionContent } from "../components/QuestionContent";
@@ -6,12 +8,14 @@ import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { btn,icon,tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { parseMockSections,questionImportColumns } from "../services/questionImport";
+import { questionProvenance } from "../services/questionProvenance";
 import { staffQuestionAssetUrl } from "../services/supabase/content";
 import { getEditorialDraft,getEditorialQuestions,getEditorialTaxonomy,type EditorialQuestion,type EditorialReview,
   type QuestionScope } from "../services/supabase/editorial";
 import { applyMockReview,commitMockImport,getEditorialMock,listEditorialMocks,previewMockImport,reviewEditorialMock,
   saveEditorialMock,type EditorialMock,type MockDraft } from "../services/supabase/mockEditorial";
 import { StaffBankWorkspace } from "./StaffBankWorkspace";
+import { QuestionProvenance } from "./QuestionProvenance";
 
 type Panel = "create" | "edit" | "publish" | "archive" | "preview" | "import";
 type Section = EditorialMock["sections"][number];
@@ -123,7 +127,7 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
               {btn("Edit",() => loadPaper(row.id,"edit"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Preview",() => loadPaper(row.id,"preview"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Import paper",() => loadPaper(row.id,"import"),"outline smallbtn",{ disabled: unavailable || row.status === "archived" })}
-              {publisher && btn("Review publication",() => loadPaper(row.id,"publish"),"primary smallbtn",{ disabled: unavailable })}
+              {publisher && btn("Publish",() => loadPaper(row.id,"publish"),"primary smallbtn",{ disabled: unavailable })}
               {publisher && row.status === "published" && btn("Review archive",() => loadPaper(row.id,"archive"),
                 "danger smallbtn",{ disabled: unavailable })}
             </div></td>
@@ -135,18 +139,20 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
       </div>
     </div>
     {panel === "import" && <WorkspaceDialog title="Import complete mock paper" onClose={close} busy={busy}>
-      <form className="stack" onSubmit={(event) => {
+      <form className="stack" onChange={() => setInputReview(null)} onSubmit={(event) => {
         event.preventDefault();
-        const file = new FormData(event.currentTarget).get("file");
+        const fields = new FormData(event.currentTarget);
+        const file = fields.get("file");
         if (!(file instanceof File)) return;
         run(async () => {
-          const sections = await parseMockSections(file,paper.sections);
+          const sections = await parseMockSections(file,paper.sections,questionProvenance(fields));
           setInputReview(await previewMockImport(paper,sections,requestId(sections)));
         });
       }}>
         <p className="muted">All sections are checked in the saved format order. Commit creates a new draft for this paper.</p>
         <label className="field">CSV or JSON file
           <input name="file" type="file" accept=".csv,.json" required onChange={() => setInputReview(null)} /></label>
+        <QuestionProvenance batch />
         <details><summary>Import format</summary><p className="small muted">CSV columns: section_code, {questionImportColumns.join(", ")}.</p>
           <p className="small muted">JSON sections contain code, duration_seconds, and ordered rows with question_ref and draft.</p>
         </details>
@@ -212,15 +218,18 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
           {btn("Save draft",undefined,"primary",{ type: "submit",disabled: busy })}</div>
       </form>
     </WorkspaceDialog>}
-    {(panel === "publish" || panel === "archive") && <WorkspaceDialog title={panel === "publish" ? "Review mock publication" : "Review mock archive"}
+    {(panel === "publish" || panel === "archive") && <WorkspaceDialog title={panel === "publish" ? "Publish mock" : "Review mock archive"}
       onClose={close} busy={busy}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
-        const reason = String(new FormData(event.currentTarget).get("reason")).trim();
-        run(async () => setReview(await reviewEditorialMock(paper,reason,panel)));
+        const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+        if (panel === "publish") {
+          const args = { kind: "mock", entity_id: paper.id, expected_revision: paper.revision, reason: reason || undefined };
+          run(async () => { await publishContent({ ...args, request_id: requestId(args) }); completed("Mock published."); });
+        } else run(async () => setReview(await reviewEditorialMock(paper,reason,panel)));
       }}>
-        <label className="field">Reason<textarea name="reason" minLength={6} maxLength={500} required onChange={() => setReview(null)} /></label>
-        {btn("Prepare review",undefined,"outline",{ type: "submit",disabled: busy })}
+        {panel === "publish" ? <PublicationReason /> : <label className="field">Reason<textarea name="reason" minLength={6} maxLength={500} required onChange={() => setReview(null)} /></label>}
+        {btn(panel === "publish" ? "Publish" : "Prepare review",undefined,panel === "publish" ? "primary" : "outline",{ type: "submit",disabled: busy })}
       </form>
       {review && <div className="stack">
         {review.findings.map((finding) => <p role="status" key={finding}>{finding.replaceAll("_"," ")}</p>)}

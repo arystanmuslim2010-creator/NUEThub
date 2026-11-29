@@ -6,6 +6,8 @@
 
 Для ручной приёмки опубликована ветка `codex/m5` и открыт [PR №2](https://github.com/arystanmuslim2010-creator/NUEThub/pull/2). [Чеклист Student и Admin](MANUAL_ACCEPTANCE.md) · [Адрес тестовой платформы](http://127.0.0.1:55173/#workspace)
 
+Исправления UAT‑01–03, миграции и инструкция повторной регистрации MFA описаны в [UAT_FIXES.md](UAT_FIXES.md).
+
 ## M0 · Architecture & Baseline Audit
 
 | ID | Задача | Критерий приёмки | Статус / доказательство |
@@ -174,6 +176,16 @@ npm exec -- supabase db reset --no-seed
 - Проверки: `supabase/tests/010_exam_engine.test.sql`, `supabase/tests/011_vocabulary_progress.test.sql`, `tests/question-import.test.ts`, `tests/workspace.test.tsx`, `scripts/staging-qa.mjs`, `scripts/test-vocabulary-local.mjs`, `scripts/test-vocabulary-staging.mjs`. Локальные артефакты в `coverage/m5`: `pgTAP.txt`, `auth-local.txt`, `browser.json`, `reset.txt`, `staging-migration.txt`, отчёт аудита, secret scan и снимки экранов.
 - Staging доказательства в `coverage/m5/staging-vocabulary.json` и `coverage/m5/staging-grants.json`. Проверены 29 миграций, RLS всех приватных таблиц, закрытые ключи словаря и недоступность Dashboard и старта Vocabulary анонимной роли. Активных временных прав и опубликованных тестовых слов — 0.
 - На GitHub по проверенному `origin` есть `main` (`002b1d6`) и `codex/t04` (`7364aba`). Коммиты реализаций M1–M5 локальные. [Hosted GitHub Actions для T04](https://github.com/arystanmuslim2010-creator/NUEThub/actions/runs/46170604565)
+
+## Приёмочные исправления UAT‑01–03
+
+| ID | Изменение | Проверка |
+|---|---|---|
+| UAT‑01 | Последовательные фазы Vocabulary, статусы, повторение и сохранение прогресса | Локальные Chromium и pgTAP. Staging подтвердил Free и Premium после повторного входа и все четыре результата Premium. |
+| UAT‑02 | Источник и лицензия в редакторе и групповом импорте | Vitest, Chromium и staging. Сервер отклоняет неподтверждённые права. |
+| UAT‑03 | Стандартный Publish, настройки MFA, усиленная проверка чувствительных действий | Chromium, pgTAP и staging. Старый тестовый фактор удалён, три сессии отозваны. Владелец регистрирует новый фактор в настройках. |
+
+Локально прошли typecheck, Vitest (30), pgTAP (374) и production build. На staging применены две UAT-миграции. Детали, доказательства и инструкция повторной регистрации MFA приведены в [UAT_FIXES.md](UAT_FIXES.md).
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 

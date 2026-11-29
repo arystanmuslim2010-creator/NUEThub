@@ -1,3 +1,5 @@
+import { PublicationReason } from "../components/PublicationReason";
+import { publishContent } from "../services/supabase/publication";
 import { useEffect, useRef, useState } from "react";
 import { QuestionContent } from "../components/QuestionContent";
 import { RecentMfa } from "../components/RecentMfa";
@@ -155,12 +157,15 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
       {(panel === "publish" || panel === "archive") && <>
         <form className="stack" onSubmit={(event) => {
           event.preventDefault();
-          const reason = String(new FormData(event.currentTarget).get("reason"));
-          run(async () => setReview(await reviewEditorialWord(entry.id, entry.revision, panel, reason)));
+          const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+          if (panel === "publish") {
+            const args = { kind: "word", entity_id: entry.id, expected_revision: entry.revision, reason: reason || undefined };
+            run(async () => { await publishContent({ ...args, request_id: id(args) }); done("Word published."); });
+          } else run(async () => setReview(await reviewEditorialWord(entry.id, entry.revision, panel, reason)));
         }}>
           <p>{entry.term}</p>
-          <label className="field">Reason<textarea name="reason" minLength={6} maxLength={500} required onChange={() => setReview(null)} /></label>
-          {btn("Review change", undefined, "outline", { type: "submit", disabled: busy })}
+          {panel === "publish" ? <PublicationReason /> : <label className="field">Reason<textarea name="reason" minLength={6} maxLength={500} required onChange={() => setReview(null)} /></label>}
+          {btn(panel === "publish" ? "Publish" : "Review change", undefined, panel === "publish" ? "primary" : "outline", { type: "submit", disabled: busy })}
         </form>
         {review && <div className="stack">
           <p>{String(review.manifest.term)} · version {String(review.manifest.version)} · {String(review.manifest.access)}</p>

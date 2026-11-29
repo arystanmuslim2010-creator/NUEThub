@@ -80,8 +80,8 @@ select set_config('fixture.path_order',array[current_setting('fixture.stage_1'):
 select set_config('fixture.path_review',(nuet_api.admin_review_path(current_setting('fixture.path')::uuid,
   current_setting('fixture.path_order')::uuid[],7,'Reviewed order for local fixture')->'data')::text,true) is not null;
 select is(current_setting('fixture.path_review')::jsonb#>'{manifest,findings}','[]'::jsonb,'valid ordered path is reviewable');
-select set_config('fixture.path_first',(nuet_api.admin_publish_path((current_setting('fixture.path_review')::jsonb->>'review_id')::uuid,
-  current_setting('fixture.path_review')::jsonb->>'manifest_hash',7,gen_random_uuid())->'data')::text,true) is not null;
+select set_config('fixture.path_first',(nuet_api.publish_content('path',current_setting('fixture.path')::uuid,7,
+  gen_random_uuid(),current_setting('fixture.path_order')::uuid[])->'data')::text,true) is not null;
 select is(current_setting('fixture.path_first')::jsonb->>'revision','8','publishing advances path revision once');
 
 reset role;

@@ -1,5 +1,6 @@
 import type { Json } from "./supabase/database";
 import { contentFields, uuid } from "./supabase/content";
+import type { originalQuestionProvenance } from "./questionProvenance";
 
 const maxRows = 500;
 const maxSize = 10 * 1024 * 1024;
@@ -50,9 +51,12 @@ export function csvRows(text: string, maxColumns: number = questionImportColumns
   return rows;
 }
 
-function parseCsvData(header: string[], rows: string[][]): Json[] {
-  if (!header || header.length !== questionImportColumns.length || new Set(header).size !== header.length ||
-    questionImportColumns.some((key) => !header.includes(key))) {
+type ImportProvenance = typeof originalQuestionProvenance;
+
+function parseCsvData(header: string[], rows: string[][], provenance?: ImportProvenance): Json[] {
+  const required = provenance ? questionImportColumns.filter((key) => key !== "source" && key !== "license") : questionImportColumns;
+  if (!header || new Set(header).size !== header.length || header.some((key) => !questionImportColumns.some((column) => column === key)) ||
+    required.some((key) => !header.includes(key))) {
     throw new Error("Use the question import CSV columns shown in the template.");
   }
   return rows.map((row) => {
@@ -102,13 +106,22 @@ function resolveImageAliases(rows: Json[], aliases: Record<string, Json>) {
   });
 }
 
-export async function parseQuestionImport(file: File): Promise<Json[]> {
+function withProvenance(rows: Json[], provenance?: ImportProvenance): Json[] {
+  if (!provenance) return rows;
+  return rows.map((value) => {
+    const row = contentFields(value);
+    if (!row.draft || typeof row.draft !== "object" || Array.isArray(row.draft)) return value;
+    return { ...row, draft: { ...row.draft, ...provenance } };
+  });
+}
+
+export async function parseQuestionImport(file: File, provenance?: ImportProvenance): Promise<Json[]> {
   if (file.size === 0 || file.size > maxSize) throw new Error("Choose a CSV or JSON file up to 10 MiB.");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
   let rows: Json[];
   if (file.name.toLowerCase().endsWith(".csv")) {
     const [header, ...values] = csvRows(text);
-    rows = parseCsvData(header, values);
+    rows = parseCsvData(header, values, provenance);
   }
   else if (file.name.toLowerCase().endsWith(".json")) {
     let payload: Json;
@@ -125,11 +138,11 @@ export async function parseQuestionImport(file: File): Promise<Json[]> {
     }
   } else throw new Error("Choose a CSV or JSON file.");
   if (rows.length < 1 || rows.length > maxRows) throw new Error("Import one to 500 questions at a time.");
-  return rows;
+  return withProvenance(rows, provenance);
 }
 
 type MockSection = { code: "math" | "ctps"; duration: number };
-export async function parseMockSections(file: File, sections: MockSection[]) {
+export async function parseMockSections(file: File, sections: MockSection[], provenance?: ImportProvenance) {
   if (file.size === 0 || file.size > maxSize) throw new Error("Choose a CSV or JSON file up to 10 MiB.");
   const text = new TextDecoder("utf-8",{ fatal: true }).decode(await file.arrayBuffer());
   if (file.name.toLowerCase().endsWith(".csv")) {
@@ -142,7 +155,7 @@ export async function parseMockSections(file: File, sections: MockSection[]) {
       groups[row[code]].push(row.filter((_,index) => index !== code));
     }
     return sections.map((section) => ({ code: section.code,duration_seconds: section.duration,
-      rows: parseCsvData(header.filter((_,index) => index !== code),groups[section.code]) }));
+      rows: withProvenance(parseCsvData(header.filter((_,index) => index !== code),groups[section.code],provenance),provenance) }));
   }
   if (!file.name.toLowerCase().endsWith(".json")) throw new Error("Choose a CSV or JSON file.");
   let payload: Record<string,Json>;
@@ -161,6 +174,6 @@ export async function parseMockSections(file: File, sections: MockSection[]) {
       throw new Error("Each section needs its code, duration_seconds and ordered rows.");
     }
     return { code: entry.code,duration_seconds: entry.duration_seconds,
-      rows: resolveImageAliases(entry.rows,contentFields(payload.image_aliases)) };
+      rows: withProvenance(resolveImageAliases(entry.rows,contentFields(payload.image_aliases)),provenance) };
   });
 }

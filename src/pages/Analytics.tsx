@@ -122,6 +122,7 @@ export function Analytics({ onMock }: { onMock: (id: string) => void }) {
         <div className="card">
           <h3>Vocabulary</h3>
           <div className="row between"><span>Mastered words</span><b>{data.vocabulary.mastered}</b></div>
+          <div className="row between"><span>Known or learned</span><b>{data.vocabulary.learned}</b></div>
           <div className="row between"><span>Due for review</span><b>{data.vocabulary.due}</b></div>
           <div className="row between"><span>Review streak</span><b>{data.vocabulary.streak} days</b></div>
         </div>

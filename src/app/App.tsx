@@ -4,6 +4,7 @@ import type { Page, AdminTab } from "../domain/types";
 import type { WorkspaceAccount } from "../services/supabase/account";
 import { ProfilePage } from "../features/profile";
 import { OwnerTools } from "../features/OwnerTools";
+import { AdminSecurity } from "../features/AdminSecurity";
 import type { PracticeEntry } from "../features/PathWorkspace";
 
 const BankWorkspace = lazy(async () => ({ default: (await import("../features/BankWorkspace")).BankWorkspace }));
@@ -147,8 +148,8 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
-            {admin && active === "settings" && account.roles.includes("owner")
-              ? <OwnerTools />
+            {admin && active === "settings" && publisher
+              ? <div className="stack"><AdminSecurity />{account.roles.includes("owner") && <OwnerTools />}</div>
               : admin && (active === "bank" || active === "archive")
                 ? <Suspense fallback={<p role="status">Loading questions…</p>}>
                     <StaffBankWorkspace key={active} archive={active === "archive"} publisher={publisher} />

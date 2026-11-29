@@ -36,7 +36,8 @@ function mocks(value: Json) {
 }
 function vocabulary(value: Json) {
   const data = fields(value);
-  return { mastered: number(data.mastered), due: number(data.due), streak: number(data.streak) };
+  return { mastered: number(data.mastered), learned: data.learned === undefined ? number(data.mastered) : number(data.learned),
+    due: number(data.due), streak: number(data.streak) };
 }
 export function mockKindLabel(kind: string) {
   return ({ full: "Full mock", math: "Mathematics", thinking: "CT + Problem Solving", custom: "Custom" })[kind] ?? kind;

@@ -1,12 +1,14 @@
+import { PublicationReason } from "../components/PublicationReason";
+import { publishContent } from "../services/supabase/publication";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OrderedSelection } from "../components/OrderedSelection";
 import { RecentMfa } from "../components/RecentMfa";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { btn, icon, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
-import { getEditorialQuestions, getEditorialTaxonomy, type EditorialQuestion, type EditorialReview,
+import { getEditorialQuestions, getEditorialTaxonomy, type EditorialQuestion,
   type QuestionScope } from "../services/supabase/editorial";
-import { getEditorialPaths, publishEditorialPath, reviewEditorialPath, saveEditorialPath,
+import { getEditorialPaths, saveEditorialPath,
   saveEditorialStage, type EditorialStage } from "../services/supabase/path";
 import { StaffBankWorkspace } from "./StaffBankWorkspace";
 
@@ -22,7 +24,7 @@ export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
   const [edited, setEdited] = useState<EditorialStage>(null);
   const [questionRows, setQuestionRows] = useState<EditorialQuestion[]>([]);
   const [ordered, setOrdered] = useState<string[]>([]);
-  const [review, setReview] = useState<EditorialReview>(null);
+
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mfa, setMfa] = useState(false);
@@ -70,7 +72,6 @@ export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
     setError("");
     setNotice("");
     setMfa(false);
-    setReview(null);
     setPanel(kind);
     cachedRequest.current = null;
   }
@@ -186,28 +187,17 @@ export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
           {status}{actions}
         </form>
       </WorkspaceDialog>}
-      {panel === "publish" && <WorkspaceDialog title="Review path publication" busy={busy} onClose={close}>
+      {panel === "publish" && <WorkspaceDialog title="Publish path" busy={busy} onClose={close}>
         <form className="stack" onSubmit={(event) => {
           event.preventDefault();
-          const reason = String(new FormData(event.currentTarget).get("reason")).trim();
-          run(async () => setReview(await reviewEditorialPath(path, ordered, reason)));
+          const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim() || undefined;
+          const args = { kind: "path", entity_id: path.id, expected_revision: path.revision, stage_ids: ordered, reason };
+          run(async () => { await publishContent({ ...args, request_id: operationId(args) }); done("Path published."); });
         }}>
-          <OrderedSelection label="Stages in order" items={stageLabels} selection={ordered}
-            onChange={(items) => { setOrdered(items); setReview(null); }} />
-          <label className="field">Reason<textarea name="reason" required minLength={6} maxLength={500} onChange={() => setReview(null)} /></label>
-          {btn("Prepare review", undefined, "outline", { type: "submit", disabled: busy || !ordered.length })}
+          <OrderedSelection label="Stages in order" items={stageLabels} selection={ordered} onChange={setOrdered} />
+          <PublicationReason />
+          {btn("Publish", undefined, "primary", { type: "submit", disabled: busy || !ordered.length })}
         </form>
-        {review && <div className="stack">
-          {review.findings.map((finding) => <p role="status" key={finding}>{finding.replace("INVALID_STAGE:", "Incomplete stage ")}</p>)}
-          {review.id && <>
-            <p>{ordered.length} stages in the published path. Existing completions are retained.</p>
-            {Array.isArray(review.manifest.removed_stage_ids) && review.manifest.removed_stage_ids.length > 0 &&
-              <p>{review.manifest.removed_stage_ids.length} stages will be archived from this path.</p>}
-            {btn("Publish path", () => run(async () => {
-              await publishEditorialPath(path, review, operationId(review.id)); done("Path published.");
-            }), "primary", { disabled: busy })}
-          </>}
-        </div>}
         {status}<div>{btn("Cancel", close, "outline", { disabled: busy })}</div>
       </WorkspaceDialog>}
     </div>

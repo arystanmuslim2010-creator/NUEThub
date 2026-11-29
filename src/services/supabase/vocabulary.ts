@@ -11,6 +11,10 @@ const modes = ["mixed", "cards", "context", "review"] as const;
 const statuses = ["open", "completed", "expired", "revoked"] as const;
 const invalid = () => new ApiError("TEMPORARY_UNAVAILABLE");
 const fields = contentFields;
+const learningLabels: Record<string, string> = {
+  known: "Known", learned: "Learned", needs_review: "Needs review", still_learning: "Still learning",
+};
+const learningLabel = (value: Json) => typeof value === "string" ? learningLabels[value] : undefined;
 
 function id(value: Json) {
   if (typeof value !== "string" || !uuid.test(value)) throw invalid();
@@ -67,10 +71,16 @@ function session(value: Json) {
   if (row.status === "open" && !items[position]) throw invalid();
   return {
     id: id(row.id), mode: row.mode as VocabularyMode, minutes: row.minutes, status: row.status as typeof statuses[number],
+    flow: row.flow === "recall" || row.flow === "phased" ? row.flow : "legacy",
+    phase: row.phase === "test" ? "test" : "recall",
     position, revision: count(row.revision), deadline: date(row.deadline), now: date(row.serverNow), items,
     result: { seen: count(result.seen), recallKnown: count(result.recallKnown), recallReviewed: count(result.recallReviewed),
       contextAnswered: count(result.contextAnswered), contextCorrect: count(result.contextCorrect),
-      nextDue: result.nextDue === null ? null : date(result.nextDue) },
+      nextDue: result.nextDue === null ? null : date(result.nextDue),
+      outcomes: result.outcomes === undefined ? [] : list(result.outcomes, (entry) => {
+        const outcome = fields(entry);
+        return { term: string(outcome.term), status: learningLabel(outcome.status) ?? "Still learning" };
+      }) },
   };
 }
 
@@ -78,7 +88,8 @@ export type VocabularySession = NonNullable<ReturnType<typeof session>>;
 export async function getVocabulary(signal?: AbortSignal) {
   const data = fields(await rpc("vocab_summary", {}, signal));
   return { available: count(data.available), due: count(data.due), newWords: count(data.new),
-    mastered: count(data.mastered), active: data.activeSessionId === null ? null : id(data.activeSessionId),
+    mastered: count(data.mastered), learned: data.learned === undefined ? count(data.known) : count(data.learned),
+    active: data.activeSessionId === null ? null : id(data.activeSessionId),
     access: readAccess(data.access) };
 }
 export async function listWords(search: string, dueOnly: boolean, after?: WordCursor, signal?: AbortSignal) {
@@ -90,7 +101,8 @@ export async function listWords(search: string, dueOnly: boolean, after?: WordCu
     items: list(data.items, (value) => {
       const row = fields(value);
       return { id: id(row.word_id), term: string(row.term), level: string(row.level), due: row.due_at ? date(row.due_at) : null,
-        state: row.recall_known === true && row.last_context_correct === true ? "Mastered" : row.seen_count ? "Learning" : "New" };
+        mastered: row.mastered === true,
+        state: learningLabel(row.learning_status) ?? (row.seen_count ? "Still learning" : "New") };
     }),
     next: data.next_cursor === null ? null : { term: string(next.term), id: id(next.id) },
   };

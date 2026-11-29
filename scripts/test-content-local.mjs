@@ -119,11 +119,19 @@ try {
   const editor = await workspace(admin, 1440, 1000);
   await editor.btn("Admin ↗").click();
   assert.equal(await editor.nav.getByRole("button").count(), 8);
+  await editor.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await editor.btn("Set up or verify authenticator").click();
+  await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
+  await editor.btn("Verify").click();
+  await editor.page.getByText("Authenticator verified for this session.").waitFor();
   await editor.openBank();
   await editor.btn("Import CSV / JSON").click();
   await editor.page.getByLabel("CSV or JSON file").setInputFiles({
     name: "local-questions.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(rows)),
   });
+  await editor.page.locator('select[name="provenance"]').selectOption("external");
+  await editor.page.getByLabel("Source",{exact:true}).fill("External acceptance fixture");
+  await editor.page.getByLabel("License",{exact:true}).fill("Written QA permission");
   await editor.btn("Preview import").click();
   await editor.page.getByText("Ready to create drafts.").waitFor();
   await editor.btn("Create 3 drafts").click();
@@ -131,20 +139,15 @@ try {
   const questions = data(await admin.client.rpc("admin_question_list", { scope: "bank" })).items
     .filter((row) => row.topic_id === topic.id).sort((a, b) => a.bank_number - b.bank_number);
   assert.equal(questions.length, 3);
-  for (const [index, question] of questions.entries()) {
+  for (const question of questions) {
+    const draft = data(await admin.client.rpc("admin_get_draft",{question_id:question.id})).draft;
+    assert.equal(draft.source,"External acceptance fixture");
+    assert.equal(draft.license,"Written QA permission");
     await editor.page.getByRole("row").filter({ hasText: "#" + question.bank_number })
-      .getByRole("button", { name: "Review publish" }).click();
-    await editor.page.getByLabel("Reason", { exact: true }).fill("Publish local browser fixture");
-    await editor.btn("Prepare review").click();
-    if (index === 0) {
-      await editor.btn("Verify with authenticator").click();
-      await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
-      await editor.btn("Verify").click();
-      await editor.page.getByText("Verification complete. Repeat the requested action.").waitFor();
-      await editor.btn("Prepare review").click();
-      await editor.screenshot("publish-review", "staff");
-    }
-    await editor.btn("Confirm publish").click();
+      .getByRole("button", { name: "Publish",exact:true }).click();
+    const dialog=editor.page.getByRole("dialog",{name:"Publish question"});
+    assert.equal(await dialog.getByLabel("Reason for sensitive changes").isVisible(),false);
+    await dialog.getByRole("button",{name:"Publish",exact:true}).click();
     await editor.page.getByText("Question published.", { exact: true }).waitFor();
   }
   await editor.screenshot("bank", "staff");
@@ -154,6 +157,9 @@ try {
   await mobileEditor.openBank();
   await mobileEditor.btn("New question").click();
   await mobileEditor.page.getByRole("dialog", { name: "Create question" }).waitFor();
+  await mobileEditor.page.locator('select[name="provenance"]').selectOption("original");
+  await mobileEditor.page.getByText("NUEThub Original · Owned by NUEThub").waitFor();
+  assert.equal(await mobileEditor.page.getByLabel("License",{exact:true}).count(),0);
   await mobileEditor.screenshot("new-question", "staff");
   await mobileEditor.btn("Cancel").click();
   await mobileEditor.context.close();

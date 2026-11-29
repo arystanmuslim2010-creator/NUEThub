@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { parseQuestionImport, questionImportColumns } from "../src/services/questionImport";
+import { parseMockSections, parseQuestionImport, questionImportColumns } from "../src/services/questionImport";
+import { originalQuestionProvenance, questionProvenance } from "../src/services/questionProvenance";
 import { parseWordImport, wordImportColumns } from "../src/services/supabase/vocabularyEditorial";
 
 const subject = "10000000-0000-4000-8000-000000000001";
@@ -19,6 +20,35 @@ it("preserves quoted CSV fields and decodes typed content for server validation"
     subject_id: subject, topic_id: null, source: "Local\nfixture", rights_confirmed: true,
     prompt_blocks: [{ type: "text", data: '"A", then "B"' }],
   } });
+});
+
+it("assigns the internal pair only when Original is explicitly selected", () => {
+  const form = new FormData();
+  form.set("provenance", "original");
+  expect(questionProvenance(form)).toEqual({ source: "NUEThub Original", license: "Owned by NUEThub" });
+  form.set("provenance", "external");
+  form.set("source", "Outside source");
+  form.set("license", "Owned by NUEThub");
+  expect(() => questionProvenance(form)).toThrow("only for content created by NUEThub");
+  form.set("license", "Licensed by author");
+  expect(questionProvenance(form)).toEqual({ source: "Outside source", license: "Licensed by author" });
+});
+
+it("applies batch metadata to Bank and Mock rows without confirming content rights", async () => {
+  const rows = [{ question_ref: "a", draft: { source: "old", license: "old", rights_confirmed: false } }, null];
+  const bank = new File([JSON.stringify(rows)], "fixture.json");
+  const mock = new File([JSON.stringify({ sections: [{ code: "math", duration_seconds: 3600, rows }] })], "fixture.json");
+  const batch = { source: "External publisher", license: "Written permission" };
+  expect(await parseQuestionImport(bank, batch)).toMatchObject([{ draft: { ...batch, rights_confirmed: false } }, null]);
+  expect(await parseMockSections(mock, [{ code: "math", duration: 3600 }], batch))
+    .toMatchObject([{ rows: [{ draft: { ...batch, rights_confirmed: false } }, null] }]);
+  expect(await parseQuestionImport(bank)).toMatchObject(rows);
+  const columns = questionImportColumns.filter((column) => column !== "source" && column !== "license");
+  const csv = new File([columns.join(",") + "\n" + columns.map((column) =>
+    quote(column === "rights_confirmed" ? "false" : "")).join(",")], "fixture.csv");
+  await expect(parseQuestionImport(csv)).rejects.toThrow("CSV columns");
+  expect(await parseQuestionImport(csv, originalQuestionProvenance))
+    .toMatchObject([{ draft: { ...originalQuestionProvenance, rights_confirmed: false } }]);
 });
 
 it("resolves only explicit uploaded-asset aliases in typed JSON blocks", async () => {

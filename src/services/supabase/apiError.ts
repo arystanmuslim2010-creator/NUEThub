@@ -3,7 +3,7 @@ export type ApiErrorCode =
   | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS"
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
   | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
-  | "PREREQUISITE_REQUIRED" | "SECTION_CLOSED"
+  | "PREREQUISITE_REQUIRED" | "SECTION_CLOSED" | "REASON_REQUIRED"
   | "MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
 
 const messages: Record<ApiErrorCode, string> = {
@@ -26,6 +26,7 @@ const messages: Record<ApiErrorCode, string> = {
   PREREQUISITE_REQUIRED: "Complete the previous stage first.",
   SECTION_CLOSED: "This section is closed. Reload the saved exam state.",
   MFA_REQUIRED: "Complete recent verification to continue.",
+  REASON_REQUIRED: "Enter a reason under Advanced Settings for this change.",
   PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
   TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",
 };

@@ -4,6 +4,8 @@ import { QuestionContent } from "../components/QuestionContent";
 import { btn } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { readSafeBlocks, staffQuestionAssetUrl, uploadQuestionAsset, type SafeBlock } from "../services/supabase/content";
+import { QuestionProvenance } from "./QuestionProvenance";
+import { questionProvenance } from "../services/questionProvenance";
 import type { EditorialDraft, getEditorialTaxonomy } from "../services/supabase/editorial";
 import type { Json } from "../services/supabase/database";
 
@@ -97,7 +99,7 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
             option_blocks: options.map((option, index) => ({
               id: option.id, blocks: decode(option.input, "Option " + String.fromCharCode(65 + index)),
             })),
-            source: String(fields.get("source") ?? "").trim(), license: String(fields.get("license") ?? "").trim(),
+            ...questionProvenance(fields),
             correct_option_id: correct, rights_confirmed: fields.get("rights") === "on",
             access_tier: String(fields.get("access")) as EditorialDraft["access_tier"],
           };
@@ -179,8 +181,7 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
         </div>
         {preview && <div className="notice"><QuestionContent blocks={preview} loadAsset={loadAsset.current} /></div>}
         <div className="grid2">
-          <label className="field">Source<input name="source" required maxLength={500} defaultValue={saved?.source} /></label>
-          <label className="field">License<input name="license" required maxLength={200} defaultValue={saved?.license} /></label>
+          <QuestionProvenance saved={saved} />
         </div>
         <label className="field">Access
           <select name="access" defaultValue={saved?.access_tier ?? "free"}>

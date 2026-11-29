@@ -16,6 +16,7 @@ await sql("insert into nuet_private.entitlement_grants(account_id,source_type,so
 const stamp = crypto.randomUUID().slice(0,8);
 const freeTerm = "Synthetic free " + stamp;
 const paidTerm = "Synthetic premium " + stamp;
+const anotherFreeTerm = "Synthetic second free " + stamp;
 const key = crypto.randomUUID();
 const request = () => ({ request_id: crypto.randomUUID() });
 const blocks = (data) => [{ type: "text", data }];
@@ -31,24 +32,22 @@ await mkdir(output,{ recursive: true });
 const browser = await browserQa();
 const report = { browser: browser.version(), viewports: [1440,768,390] };
 
-async function publish(staff, term, verify = false) {
+async function publish(staff, term) {
   await staff.page.getByRole("row").filter({ hasText: term }).getByRole("button", { name: "Publish", exact: true }).click();
-  await staff.page.getByLabel("Reason", { exact: true }).fill("Publish synthetic browser QA fixture");
-  await staff.button("Review change").click();
-  if (verify) {
-    await staff.button("Verify with authenticator").click();
-    await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
-    await staff.button("Verify").click();
-    await staff.page.getByText("Verification complete. Review the change again.",{exact:true}).waitFor();
-    await staff.button("Review change").click();
-  }
-  await staff.button("Confirm publish").click();
+  const dialog=staff.page.getByRole("dialog",{name:"Publish vocabulary word"});
+  assert.equal(await dialog.getByLabel("Reason for sensitive changes").isVisible(),false);
+  await dialog.getByRole("button",{name:"Publish",exact:true}).click();
   await staff.page.getByText("Word published.", { exact: true }).waitFor();
 }
 
 try {
   const staff = await workspacePage(browser,app,admin,1440,1000);
   await staff.button("Admin ↗").click();
+  await staff.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await staff.button("Set up or verify authenticator").click();
+  await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
+  await staff.button("Verify").click();
+  await staff.page.getByText("Authenticator verified for this session.").waitFor();
   await staff.nav.getByRole("button",{name:"Vocabulary",exact:true}).click();
   await staff.button("Add word").click();
   for (const [field, value] of [
@@ -65,16 +64,18 @@ try {
   await staff.page.getByText("Staff preview · no learner progress is recorded").waitFor();
   await staff.snapshot(output+"/1440-staff-word.png");
   await staff.button("Close").click();
-  await publish(staff,freeTerm,true);
+  await publish(staff,freeTerm);
   await staff.button("Import words").click();
   await staff.page.getByLabel("CSV or JSON file").setInputFiles({
-    name:"words.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify([draft])),
+    name:"words.json", mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify([draft,{ ...draft,term:anotherFreeTerm,access_tier:"free" }])),
   });
   await staff.button("Preview import").click();
-  await staff.page.getByText("1 validated rows").waitFor();
+  await staff.page.getByText("2 validated rows").waitFor();
   await staff.button("Create word drafts").click();
   await staff.page.getByText("Word drafts imported.",{exact:true}).waitFor();
   await publish(staff,paidTerm);
+  await publish(staff,anotherFreeTerm);
   report.staffDraftImportPublished=true;
   await staff.context.close();
 
@@ -88,10 +89,12 @@ try {
   assert.equal(await desktop.button("10 minutes").isEnabled(),false);
   await desktop.page.getByRole("button",{name:/^5-minute session/}).click();
   await desktop.page.getByRole("heading",{name:"Flashcards",level:1,exact:true}).waitFor();
+  const opacity=await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity);
   await desktop.button("Flip vocabulary card").click();
-  await desktop.page.getByText("Free definition",{exact:true}).waitFor();
-  await desktop.button("I knew it").click();
-  await desktop.page.getByRole("heading",{name:"Context practice",exact:true}).waitFor();
+  await desktop.button("Word meaning").waitFor();
+  assert.equal(await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity),opacity);
+  await desktop.button("Known").click();
+  await desktop.page.getByText(/5-minute session · 2 of 2/).waitFor();
   const before=await call(free,"resume_vocab");
   assert.equal(before.items[0].checked,null);
   assert.equal((await call(free,"vocab_summary")).mastered,0);
@@ -103,18 +106,18 @@ try {
   await mobile.page.locator("html.dark").waitFor();
   await mobile.nav.getByRole("button",{name:"Dashboard",exact:true}).click();
   await mobile.button("Resume vocabulary").click();
-  await mobile.page.getByRole("heading",{name:"Context practice",exact:true}).waitFor();
+  await mobile.page.getByRole("heading",{name:"Flashcards",level:1,exact:true}).waitFor();
   const after=await call(free,"resume_vocab");
   assert.equal(after.deadline,before.deadline);
   assert.equal(after.items[0].known,true);
+  assert.equal(after.position,1);
   report.crossDeviceResume=true;
   await mobile.snapshot(output+"/390-vocabulary-dark.png");
-  await mobile.page.getByRole("button",{name:/Correct option/}).click();
-  await mobile.button("Check answer").click();
-  await mobile.page.getByText("Context feedback from the server.",{exact:true}).waitFor();
-  await mobile.page.getByRole("button",{name:/^Continue/}).click();
+  await mobile.button("Flip vocabulary card").click();
+  await mobile.button("Still learning").click();
   await mobile.page.getByRole("heading",{name:"Session complete",exact:true}).waitFor();
-  assert.equal((await call(free,"vocab_summary")).mastered,1);
+  assert.equal((await call(free,"vocab_summary")).learned,1);
+  assert.equal((await call(free,"vocab_summary")).mastered,0);
   await mobile.button("Back to Vocabulary").click();
   await mobile.page.getByText(/Daily session used/).waitFor();
   await mobile.nav.getByRole("button",{name:"Analytics",exact:true}).click();
@@ -132,8 +135,24 @@ try {
   await paid.page.getByRole("heading",{name:"Flashcards",level:1,exact:true}).waitFor();
   const premiumSession=await call(premium,"resume_vocab");
   assert.equal(Date.parse(premiumSession.deadline)-Date.parse(premiumSession.startedAt),600000);
-  assert.equal(premiumSession.items.length,2);
-  await paid.button("Finish session").click();
+  assert.equal(premiumSession.items.length,3);
+  for(let index=0;index<3;index++) {
+    await paid.page.getByText(new RegExp("10-minute session · "+(index+1)+" of 3")).waitFor();
+    assert.equal(await paid.button("Check answer").count(),0);
+    await paid.button("Flip vocabulary card").click();
+    await paid.button(index===0?"Known":"Still learning").click();
+  }
+  await paid.page.getByRole("heading",{name:"Vocabulary test",exact:true}).waitFor();
+  for(let index=0;index<3;index++) {
+    await paid.page.getByText(new RegExp("10-minute session · "+(index+1)+" of 3")).waitFor();
+    await paid.page.getByRole("button",{name:/Correct option|Expected answer/}).click();
+    await paid.button("Check answer").click();
+    await paid.page.getByRole("button",{name:/^Continue/}).click();
+  }
+  await paid.page.getByRole("heading",{name:"Session complete",exact:true}).waitFor();
+  await paid.page.getByText("Learned",{exact:true}).first().waitFor();
+  assert.equal((await call(premium,"vocab_summary")).mastered,0);
+  report.phasedTest=true;
   await paid.nav.getByRole("button",{name:"Analytics",exact:true}).click();
   await paid.page.getByRole("combobox",{name:/Period/}).selectOption("30");
   await paid.page.locator(".tag").filter({hasText:"Last 30 days"}).waitFor();
@@ -147,6 +166,8 @@ try {
   await tablet.page.locator("html.dark").waitFor();
   await tablet.nav.getByRole("button",{name:"Vocabulary",exact:true}).click();
   await tablet.page.getByText(freeTerm,{exact:true}).waitFor();
+  await tablet.page.locator("tbody").getByText("Known",{exact:true}).waitFor();
+  await tablet.page.locator("tbody").getByText("Still learning",{exact:true}).waitFor();
   await tablet.snapshot(output+"/768-vocabulary-dark.png");
   report.themePersisted=true;
 } finally {

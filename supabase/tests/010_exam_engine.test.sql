@@ -58,8 +58,7 @@ select is(nuet_api.admin_save_mock('full','Local 60-item exam','Synthetic fixtur
 select set_config('fixture.exam_review',(nuet_api.admin_review_mock(current_setting('fixture.paper')::uuid,2,'Review complete local mock')
   ->'data')::text,true) is not null;
 select is(current_setting('fixture.exam_review')::jsonb#>'{manifest,findings}','[]'::jsonb,'exact section counts and rights permit review');
-select is(nuet_api.admin_publish_mock((current_setting('fixture.exam_review')::jsonb->>'review_id')::uuid,
-  current_setting('fixture.exam_review')::jsonb->>'manifest_hash',2,gen_random_uuid())#>>'{data,revision}','3',
+select is(nuet_api.publish_content('mock',current_setting('fixture.paper')::uuid,2,gen_random_uuid())#>>'{data,revision}','3',
   'publication freezes all 60 items and advances the paper');
 
 set local "request.jwt.claims" = '{"sub":"bb000000-0000-4000-8000-000000000002","session_id":"bb100000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';

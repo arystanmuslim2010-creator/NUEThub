@@ -116,7 +116,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
     if (request.current?.action !== key) request.current = { action: key, id: crypto.randomUUID() };
     try {
       const result = await run(request.current.id);
-      if (result?.position !== session?.position) setChoice(null);
+      if (result?.position !== session?.position || result?.phase !== session?.phase) setChoice(null);
       accept(result);
       request.current = null;
     } catch (cause) {
@@ -165,9 +165,15 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
       <div className="card" style={{ maxWidth: 700 }}>
         <div className="grid2">
           {metric("Flashcards reviewed", result.recallReviewed, result.recallKnown + " recalled")}
-          {metric("Context accuracy", result.contextAnswered ? percent(result.contextCorrect, result.contextAnswered) + "%" : "—",
+          {session.flow !== "recall" && metric("Context accuracy", result.contextAnswered ? percent(result.contextCorrect, result.contextAnswered) + "%" : "—",
             result.contextCorrect + " / " + result.contextAnswered + " questions")}
         </div>
+        {result.outcomes.length > 0 && <div className="tablewrap">
+          <table><thead><tr><th>Word</th><th>Result</th></tr></thead>
+            <tbody>{result.outcomes.map((word, index) => <tr key={index}>
+              <td>{word.term}</td><td>{tag(word.status, word.status === "Known" || word.status === "Learned" ? "good" : "")}</td>
+            </tr>)}</tbody></table>
+        </div>}
         <div className="line" />
         <p className="muted">Your acknowledged progress has been saved.</p>
         {result.nextDue && <p className="small muted">Next review {new Date(result.nextDue).toLocaleString()}</p>}
@@ -179,11 +185,12 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
 
   if (session) {
     const item = session.items[session.position];
-    const showCard = session.mode !== "context" && item.known === null;
+    const showCard = session.flow === "legacy" ? session.mode !== "context" && item.known === null : session.phase === "recall";
     const disabled = busy || !online || seconds === 0;
     const next = () => act({ type: session.position + 1 >= session.items.length ? "finish" : "advance" });
     return <div className="wrap">
-      {header("Vocabulary session", showCard ? "Flashcards" : "Context practice",
+      {header(session.flow === "phased" ? (showCard ? "Study · 1 of 2" : "Test · 2 of 2") : "Vocabulary session",
+        showCard ? "Flashcards" : session.flow === "phased" ? "Vocabulary test" : "Context practice",
         session.minutes + "-minute session · " + (session.position + 1) + " of " + session.items.length,
         btn("Finish session", () => act({ type: "finish" }), "outline", { disabled }))}
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
@@ -195,8 +202,9 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
         {!online && <p role="status">You’re offline. The session clock continues.</p>}
         {alert}
         {showCard ? <>
-          <button className="flashcard" aria-label="Flip vocabulary card" disabled={disabled || Boolean(item.meaning)}
-            onClick={() => act({ type: "reveal" })}>
+          <button className="flashcard" aria-label={item.meaning ? "Word meaning" : "Flip vocabulary card"}
+            aria-disabled={disabled || Boolean(item.meaning)}
+            onClick={() => { if (!disabled && !item.meaning) act({ type: "reveal" }); }}>
             <div>
               <div className="eyebrow">{item.meaning ? "Meaning" : "Academic vocabulary"}</div>
               <strong style={{ marginTop: 17 }}>{item.meaning?.translation ?? item.term}</strong>
@@ -207,7 +215,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
           </button>
           <div className="grid2" style={{ marginTop: 16 }}>
             {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled: disabled || !item.meaning })}
-            {btn("I knew it", () => act({ type: "recall", known: true }), "primary", { disabled: disabled || !item.meaning })}
+            {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled: disabled || !item.meaning })}
           </div>
         </> : item.context ? <div className="card">
           <div className="eyebrow">FILL IN THE BLANK</div>
@@ -242,7 +250,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
   const outOfQuota = rule?.limit != null && rule.used >= rule.limit;
   const limited = busy || !online || !summary || Boolean(summary.active) || outOfQuota || !rule?.enabled;
   return <div className="wrap">
-    {header("5–10 minute learning", "Vocabulary", "Learn high-value academic words, then practice using them in context.")}
+    {header("5–10 minute learning", "Vocabulary", "Learn high-value academic words with short daily sessions.")}
     {alert}
     {!online && <p role="status">You’re offline. Connect to start or resume a session.</p>}
     {loading && <p role="status">Loading Vocabulary…</p>}
@@ -251,7 +259,8 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
       <div className="darkcard" style={{ padding: 30 }}>
         <div className="eyebrow" style={{ color: "#c4d2c0" }}>Quick study</div>
         <h2 style={{ fontSize: 35, margin: "15px 0 8px" }}>Make every minute count.</h2>
-        <p className="muted" style={{ marginBottom: 21 }}>A short session combines flashcards and context questions. Progress is saved automatically.</p>
+        <p className="muted" style={{ marginBottom: 21 }}>{summary?.access.plan === "premium"
+          ? "Study all flashcards, then take a context test on those words." : "Study flashcards and rate each word. Progress is saved automatically."}</p>
         <div className="row wraprow">
           {summary?.active ? btn("Resume session", () => execute("resume:" + summary.active, () => resumeVocabulary(summary.active)),
             "light", { disabled: busy || !online }) : <>
@@ -266,8 +275,8 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
       </div>
       <div className="card">
         <div className="row between"><h3>Vocabulary progress</h3>{summary && tag(summary.mastered + " mastered", "good")}</div>
-        <div className="metric">{summary ? summary.mastered : "—"} <small>/ {summary ? summary.available : "—"}</small></div>
-        {summary && bar(percent(summary.mastered, summary.available), true)}
+        <div className="metric">{summary ? summary.learned : "—"} <small>/ {summary ? summary.available : "—"} known or learned</small></div>
+        {summary && bar(percent(summary.learned, summary.available), true)}
         <div className="line" />
         <div className="row between"><span className="muted">New words</span><b>{summary?.newWords ?? "—"}</b></div>
         <div className="row between" style={{ marginTop: 10 }}><span className="muted">Needs review</span><b>{summary?.due ?? "—"}</b></div>
@@ -279,9 +288,11 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
         {modes.map(([image, title, description, mode]) => <div className="card" key={mode}>
           <div className="iconbox">{icon(image, 22)}</div>
           <h3 style={{ margin: "16px 0 9px" }}>{title}</h3>
-          <p className="muted small" style={{ minHeight: 44, marginBottom: 18 }}>{description}</p>
+          <p className="muted small" style={{ minHeight: 44, marginBottom: 18 }}>{mode === "context" &&
+            (summary?.access.plan === "premium" ? "Study the cards before taking the final context test." : "Available with Premium.") || description}</p>
           {btn(<>Start {icon("arrow", 14)}</>, () => start(mode, 5), "outline",
-            { disabled: limited || (mode === "review" && summary?.due === 0), "aria-label": "Start " + title })}
+            { disabled: limited || (mode === "review" && summary?.due === 0) ||
+              (mode === "context" && summary?.access.plan !== "premium"), "aria-label": "Start " + title })}
         </div>)}
       </div>
     </section>
@@ -295,7 +306,8 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
         {libraryError && <p role="alert">{libraryError} {btn("Reload library", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
         {library?.items.length ? <table><thead><tr><th>Word</th><th>Level</th><th>Progress</th></tr></thead>
           <tbody>{library.items.map((word) => <tr key={word.id}>
-            <td><b>{word.term}</b></td><td>{word.level}</td><td>{tag(word.state, word.state === "Mastered" ? "good" : "")}</td>
+            <td><b>{word.term}</b></td><td>{word.level}</td><td>{tag(word.state, word.state === "Known" || word.state === "Learned" ? "good" : "")}
+              {word.mastered && tag("Mastered", "good")}</td>
           </tr>)}</tbody></table> :
           !libraryError && <p className="muted" role="status">{library ? "No accessible words match these filters." : "Loading words…"}</p>}
         {library?.next && btn("Load more", loadMore, "outline", { disabled: more })}

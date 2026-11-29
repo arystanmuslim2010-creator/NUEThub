@@ -1,7 +1,11 @@
+import { PublicationReason } from "../components/PublicationReason";
+import { publishContent } from "../services/supabase/publication";
 import { useEffect, useRef, useState } from "react";
 import { btn, icon, tag } from "../components/ui";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { parseQuestionImport, questionImportColumns } from "../services/questionImport";
+import { questionProvenance } from "../services/questionProvenance";
+import { QuestionProvenance } from "./QuestionProvenance";
 import { ApiError } from "../services/supabase/apiError";
 import {
   applyKeyCorrection, applyQuestionChange, commitEditorialImport, createEditorialTopic, getEditorialDraft,
@@ -201,7 +205,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
                         btn("Edit", () => run(async () =>
                           open({ kind: "edit", row, saved: await getEditorialDraft(row.id) })), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.draftRevisionId && row.status !== "withdrawn" &&
-                        btn("Review publish", () => open({ kind: "change", row, action: "publish" }), "primary smallbtn", { disabled: blocked })}
+                        btn("Publish", () => open({ kind: "change", row, action: "publish" }), "primary smallbtn", { disabled: blocked })}
                       {publisher && row.status === "archived" &&
                         btn("Restore draft", () => open({ kind: "change", row, action: "restore" }), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.status !== "archived" && row.status !== "withdrawn" &&
@@ -248,17 +252,19 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
         </form>
       </WorkspaceDialog>}
       {panel?.kind === "import" && <WorkspaceDialog title="Import questions" busy={busy} onClose={close}>
-        <form className="stack" onSubmit={(event) => {
+        <form className="stack" onChange={() => setImportReview(null)} onSubmit={(event) => {
           event.preventDefault();
-          const file = new FormData(event.currentTarget).get("file");
+          const fields = new FormData(event.currentTarget);
+          const file = fields.get("file");
           if (!(file instanceof File)) return;
           run(async () => {
-            const rows = await parseQuestionImport(file);
+            const rows = await parseQuestionImport(file, questionProvenance(fields));
             setImportReview(await previewEditorialImport(scope, rows, key(rows)));
           });
         }}>
           <label className="field">CSV or JSON file
             <input type="file" name="file" accept=".csv,.json" required onChange={() => setImportReview(null)} /></label>
+          <QuestionProvenance batch />
           <p className="muted small">Up to 500 questions and 10 MiB. The preview reports errors per row.</p>
           <details><summary>Import columns</summary><p className="small muted">{questionImportColumns.join(", ")}</p></details>
           {btn("Preview import", undefined, "outline", { type: "submit", disabled: busy })}
@@ -275,18 +281,24 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
         {status}<div>{btn("Close", close, "outline", { disabled: busy })}</div>
       </WorkspaceDialog>}
       {panel?.kind === "change" && <WorkspaceDialog title={
-        { publish: "Review publication", archive: "Review archive", restore: "Review restoration" }[panel.action]
+        { publish: "Publish question", archive: "Review archive", restore: "Review restoration" }[panel.action]
       } onClose={close} busy={busy}>
         <form className="stack" onChange={() => setReview(null)} onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
-          run(async () => setReview(await reviewQuestionChange(panel.row.id, panel.row.revision, panel.action,
-            String(fields.get("reason") ?? "").trim(), fields.get("cosmetic") !== "on")));
+          const reason = String(fields.get("reason") ?? "").trim() || undefined;
+          if (panel.action === "publish") {
+            const args = { kind: "question", entity_id: panel.row.id, expected_revision: panel.row.revision,
+              semantic_change: fields.get("cosmetic") !== "on", reason };
+            run(async () => { await publishContent({ ...args, request_id: key(args) }); saved("Question published."); });
+          } else run(async () => setReview(await reviewQuestionChange(panel.row.id, panel.row.revision, panel.action, reason, true)));
         }}>
-          <label className="field">Reason<textarea name="reason" required minLength={6} maxLength={500} /></label>
-          {panel.action === "publish" && panel.row.liveRevisionId && <label className="row">
-            <input name="cosmetic" type="checkbox" style={{ width: "auto" }} /> This change preserves the assessed skill and answer.</label>}
-          {btn("Prepare review", undefined, "outline", { type: "submit", disabled: busy })}
+          {panel.action === "publish" ? <PublicationReason>
+            {panel.row.liveRevisionId && <label className="row"><input name="cosmetic" type="checkbox" style={{ width: "auto" }} />
+              This change preserves the assessed skill and answer.</label>}
+          </PublicationReason> : <label className="field">Reason<textarea name="reason" required minLength={6} maxLength={500} /></label>}
+          {btn(panel.action === "publish" ? "Publish" : "Prepare review", undefined, panel.action === "publish" ? "primary" : "outline",
+            { type: "submit", disabled: busy })}
         </form>
         {review && <div className="stack">
           {review.findings.length ? review.findings.map((finding) => <p key={finding} role="status">{reportLabel(finding)}</p>) : <>
