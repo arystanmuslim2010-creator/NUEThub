@@ -1,6 +1,8 @@
 # Implementation Status · NUEThub v1.0
 
-28 ноября 2026 · Владелец разрешил автономную реализацию M0–M5 и выполнение независимых задач следующих этапов при открытой ручной приёмке предыдущего. M6 требует отдельного разрешения. Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Критерии определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md). Ручные шаги собраны в [OWNER_ACTIONS.md](OWNER_ACTIONS.md).
+29 ноября 2026 · M0–M5 приняты. T07 закрыт после проверки восстановления пароля и связывания Email и Google на staging. M6 требует отдельного разрешения. [Итоговый отчёт и доказательства](FINAL_REPORT_M0_M5.md) · [Действия владельца](OWNER_ACTIONS.md)
+
+Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Критерии определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md).
 
 ## M0 · Architecture & Baseline Audit
 
