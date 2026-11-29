@@ -1,4 +1,4 @@
-import { BillingError, DodoProvider, productId, providerInterval, remoteId, rpc, uuid, type Config, type Data } from "./dodo.ts";
+import { BillingError, currency, DodoProvider, productId, providerInterval, remoteId, rpc, uuid, type Config, type Data } from "./dodo.ts";
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
 export const events = {
@@ -121,8 +121,10 @@ async function applyJob(cfg: Config, provider: DodoProvider, business: string, j
     if (payment.payment_id !== paymentId || payment.customer?.customer_id !== customer) throw new BillingError("BILLING_ASSOCIATION",422,true);
     return await paymentSnapshot(provider,payment,subscriptionId,business);
   }));
+  // Dodo can report a different currency on Subscription than on Product and Payment.
+  // The pinned offer supplies the currency here. SQL verifies each settled Payment independently.
   const snapshot = { ...reference, customer,subscription:subscriptionId,product:subscription.product_id,
-    state:subscription.status,currency:subscription.currency,periodFrom:subscription.previous_billing_date,
+    state:subscription.status,currency,periodFrom:subscription.previous_billing_date,
     periodEnd:subscription.next_billing_date,cancelScheduled:subscription.cancel_at_next_billing_date,payments };
   return await rpc(cfg,"dodo_apply_snapshot",{ receipt,token,snapshot });
 }

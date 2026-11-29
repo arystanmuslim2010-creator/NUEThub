@@ -206,12 +206,12 @@ npm exec -- supabase db reset --no-seed
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 
-**Dodo Payments TEST — сквозная приёмка открыта.** Владелец утвердил NUEThub Premium за 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Четыре миграции и три Edge Functions применены только в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Для подтверждённого checkout и оплаты требуется настройка подписанного webhook Dodo TEST. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Тесты](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
+**Dodo Payments TEST — сквозная приёмка открыта.** Владелец утвердил NUEThub Premium за 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Четыре миграции и три Edge Functions применены только в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Реальный TEST API подтвердил цену первого платежа и продлений. Endpoint webhook настроен для 25 событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Тесты](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
 | T41 | Owner-approved provider offer/price/currency/interval, payment/cancel/refund policy, test merchant | Confirm local recurring support, verified external provider documentation/account; do not activate before authorization | Условия утверждены. Проверка оплаты Dodo TEST открыта |
-| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Функции развёрнуты на staging. Проверка реальной доставки webhook открыта |
+| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Dodo TEST checkout, успешная оплата, отказ, подписанная доставка и выдача Premium проверены. Проверка полного жизненного цикла продолжается |
 | T43 | Content readiness and owner audit | Authentic licensed question corpus, staff review and approved access flags; no synthetic content in prod catalog; source rights documented | Ожидает |
 | T44 | Privacy/terms/retention/support + auth production config | Owner/qualified review incl youth; validated export/delete, policy versions; verified Google/SMTP/domain/callback settings | Ожидает |
 | T45 | Full security, load and accessibility/visual QA | DB actual role/grant tests on staging, no unsafe public API/Storage/bundle keys, performance target measurement, 390/768/1440/Safari/Firefox/Chrome as supported | Ожидает |
