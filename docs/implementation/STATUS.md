@@ -54,7 +54,7 @@ npm exec -- supabase db reset --no-seed
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
 | T06 | Dev DB schemas, accounts, profiles, roles, consent, status | Clean migration reset, verified user bootstrap idempotent, RLS/grants tests anon/A/B/staff; no role escalation | Чистый reset, 17/17 pgTAP, анонимный отказ и bootstrap через локальное HTTP API прошли |
-| T07 | Supabase Google OAuth via configured staging client, email signup/password verification/reset | Full redirect/login/account linking test on real isolated staging; invalid callback/reset, signout/expired JWT; no production branding unless approved | Google round trip, регистрация и подтверждение Email прошли на staging. Предыдущая попытка восстановления упёрлась в лимит SMTP. Повтор и связывание подтверждённых входов ожидают проверки владельцем. |
+| T07 | Supabase Google OAuth via configured staging client, email signup/password verification/reset | Full redirect/login/account linking test on real isolated staging; invalid callback/reset, signout/expired JWT; no production branding unless approved | Пройдено. Владелец подтвердил восстановление и оба входа на staging через `127.0.0.1:55173`. SQL подтвердил одну запись Auth и один профиль NUEThub для обеих идентичностей. |
 | T08 | Auth guard, session/account caches, profile UI, real role switching | Direct protected route blocked; verified login restores data; admin nav only staff; logout clears private cache; landing public during outage | Локальный Chromium и HTTP-проверки прошли, анонимный RPC на staging отклонён |
 | T09 | Plan features/offers, quota counters, grant/lease helpers | Free vs premium verified on DB clock, paid expiry, feature gating, atomically reserved quota concurrency test | Локально прошли expiry, lifetime mock, сервисный день и гонка PostgreSQL: 1 успех на 12 запросов при одном доступном слоте |
 | T10 | Typed API adapter and error/async framework | Tests for idempotency, expected revision, 401/403/429, actor change, proper loading/retry/empty; no fallback demo data | Прошли контракт ответа, 401/403/429, смена actor, optimistic revision, повтор request ID и сборочный scan |
@@ -62,7 +62,7 @@ npm exec -- supabase db reset --no-seed
 | T12 | Upgrade/paywall + billing/profile/settings views styled consistently | User sees usage/reset/lock; plan flow in TEST not actual charges; no fake pricing; expiry retains history | Локальный Profile проверен в Chromium, серверный TEST checkout и статус в Edge-тесте. Публичные предложения staging пусты |
 | T13 | Admin restricted grant, audit, account export/delete request skeleton | Owner/MFA required for privilege or manual grant, audited; export/deletion worker gated on approved policy | pgTAP и настоящая TOTP-челлендж проверка локально прошли. 10 минут по серверной записи, AAL1 и устаревшая AAL2 отклонены, проверены last owner, audit и retention |
 
-**Gate M1:** cross-user/role/plan grants protected, quota race tests pass, real isolated OAuth + Email verification works. M1 may remain staging-only pending consent/SMTP config.
+**Gate M1 пройден.** Проверены изоляция аккаунтов и прав, конкурентная квота, Google OAuth, регистрация с подтверждением Email, восстановление пароля и связывание подтверждённых способов входа на NUEThub-staging.
 
 ### Доказательства M1
 
@@ -79,7 +79,8 @@ npm exec -- supabase db reset --no-seed
 - AUTH-02, сценарий недействительной ссылки. Реальный Auth на NUEThub-staging вернул HTTP 303 на разрешённый recovery callback без кода или токена сессии. Chromium 390 px показал сообщение об ошибке, очистил URL и оставил форму входа. Письмо при этой проверке не запрашивалось. Доказательство в `coverage/m1-smtp-check/staging-invalid-recovery.json`.
 - Форма регистрации и восстановления показывает понятное сообщение для `over_email_send_rate_limit`. Vitest и Chromium на 1440 и 390 px воспроизвели ответ 429 без отправки писем. Форма сделала ровно один запрос и не показала статус отправки. Горизонтального переполнения и ошибок JavaScript не было. Снимки и результаты в `coverage/m1/email-rate-limit.zip`.
 - Повтор `supabase test db` на локальной базе с данными выявил, что тест аудита считал записи всего проекта. Проверка теперь сверяет действия только тестовых акторов. Повтор без reset прошёл 45/45.
-- Приёмка M1 ждёт Email recovery на staging и проверки, что вход через Google с тем же подтверждённым адресом сохраняет один UUID. По обновлённой цели это не препятствует независимой реализации M2–M5.
+- 29 ноября 2026 владелец подтвердил восстановление по письму и вход новым паролем, затем Google с тем же подтверждённым адресом. Read-only проверка обнаружила ровно один активный профиль, две идентичности с этим адресом, одинаковый Auth UUID и одну запись Auth для адреса. Google подтвердил адрес, OAuth сессия записана в 11:37 (Asia/Qyzylorda). Успешная смена пароля подтверждена владельцем, а совпадение UUID подтверждено базой. [Identity Linking в Supabase](https://supabase.com/docs/guides/auth/auth-identity-linking)
+- Проверенный адрес приложения `http://127.0.0.1:55173`. Реальные пробы Auth вернули разрешённые обычный и recovery callback по этому адресу. Проба внешнего адреса вернулась на текущий Site URL `http://localhost:3000`. Chromium воспроизвёл причину ошибки на `http://localhost:55173`: клиент сравнил origin с `VITE_PUBLIC_APP_URL` и остановил запрос ещё до Supabase. Политика точного origin и настройки staging сохранены. Результаты в `coverage/final/staging-shared-uuid.json` и `coverage/final/staging-redirects.json`. [Redirect URLs в Supabase](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## M2 — Content & Question Bank (T14–T21)
 
@@ -107,7 +108,7 @@ npm exec -- supabase db reset --no-seed
 - Изолированный `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`) получил 10 миграций M2 после dry run. Read-only проверка обнаружила 10 применённых миграций, 0 приватных таблиц без RLS, 0 приватных таблиц с прямым SELECT для anon/authenticated и один закрытый бакет. Настроен loopback origin проверочной сборки для единственной Edge Function `question-assets`. Staging вернул 204 для preflight и 401 без Bearer.
 - Реальный staging smoke прошёл с синтетическими учётными записями. Подтверждены import replay, запрет публикации редактором и администратором с AAL1, публикация после TOTP, изоляция пользователей, отказ anon, raw result и собственная история в новой сессии. Синтетический опубликованный вопрос архивирован, выданные на время QA роли отозваны. Доказательства в `coverage/m2/staging-content.json`, `staging-db-security.txt` и `staging-media-smoke.json`.
 
-**Gate M2:** пройден. Ручная проверка восстановления пароля и связывания методов входа из M1 остаётся открытой.
+**Gate M2 пройден.** Ручная проверка M1 впоследствии завершена на NUEThub-staging.
 
 ## M3 — Hybrid Practice Path (T22–T26)
 
@@ -157,7 +158,7 @@ npm exec -- supabase db reset --no-seed
 | T39 | Dashboard/Profile integration | Resume/daily goal/recommendation/actual progress, raw target goal, plan usage, theme | Пройдено. Dashboard получает серверные счётчики и возобновляет активную сессию. Тёмная тема восстановилась в новом браузерном контексте. |
 | T40 | End-to-end student/admin journeys | Cross-device and cross-account, free vs paid, mobile dark mode, no synthetic production stats | Chromium прошёл на 1440, 768 и 390 px. Auth/API smoke на NUEThub-staging прошёл. Синтетические слова заархивированы, временные роли и грант отозваны. |
 
-**Gate M5 пройден.** Приёмка M1 остаётся открытой по T07. M6 ожидает отдельного разрешения владельца.
+**Gate M5 пройден.** Приёмка M1 закрыта. M6 ожидает отдельного разрешения владельца.
 
 ### Реализация и доказательства M5
 
