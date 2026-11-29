@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions;
-select plan(44);
+select plan(51);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('da100000-0000-4000-8000-000000000001','m6-billing-a@example.invalid',now()),
@@ -150,5 +150,36 @@ reset role;
 select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'refunded','late event preserves refunded status');
 select is((select provider_state from nuet_private.subscriptions where account_id=pg_temp.actor() and provider='dodo_test'),
   'cancelled','late event preserves cancelled subscription');
+
+select ok(not has_function_privilege('authenticated','nuet_api.dodo_ignore_payment_authorization(uuid,uuid)','execute'),
+  'learner cannot hide a billing event');
+insert into nuet_private.payment_records(account_id,provider,provider_payment_ref,external_ref,subscription_id,offer_id,
+  amount_minor,currency,state,paid_at)
+select p.account_id,'dodo_test',gen_random_uuid(),'pay_method_verification',p.subscription_id,p.offer_id,
+  0,p.currency,'mismatch',now() from nuet_private.payment_records p where p.external_ref='pay_first';
+set local role service_role;
+select set_config('fixture.card_receipt',nuet_api.dodo_enqueue_event('msg_card_verify',repeat('a',64),'payment.succeeded',
+  now(),'payment','pay_method_verification')#>>'{data,receipt}',true);
+select set_config('fixture.card_job',nuet_api.dodo_claim_events(current_setting('fixture.card_receipt')::uuid)::text,true);
+select is(nuet_api.dodo_ignore_payment_authorization(current_setting('fixture.card_receipt')::uuid,gen_random_uuid())#>>'{error,code}',
+  'REVISION_CONFLICT','an unleased worker cannot finish a card authorization receipt');
+select is(nuet_api.dodo_ignore_payment_authorization(current_setting('fixture.card_receipt')::uuid,
+  (current_setting('fixture.card_job')::jsonb#>>'{data,0,processing_token}')::uuid)#>>'{data,state}',
+  'ignored','verified card authorization closes its receipt without a sale');
+select set_config('fixture.sub_receipt',nuet_api.dodo_enqueue_event('msg_sub_verify',repeat('a',64),'subscription.updated',
+  now(),'subscription','sub_m6localfixture')#>>'{data,receipt}',true);
+select set_config('fixture.sub_job',nuet_api.dodo_claim_events(current_setting('fixture.sub_receipt')::uuid)::text,true);
+select is(nuet_api.dodo_ignore_payment_authorization(current_setting('fixture.sub_receipt')::uuid,
+  (current_setting('fixture.sub_job')::jsonb#>>'{data,0,processing_token}')::uuid)#>>'{error,code}',
+  'REVISION_CONFLICT','a subscription event cannot be skipped as a card authorization');
+reset role;
+select is((select state from nuet_private.payment_records where external_ref='pay_method_verification'),
+  'authorization','an existing verification is reclassified without deleting the record');
+select is((nuet_private.current_plan(pg_temp.actor(),now())).code,'premium','card verification preserves paid access');
+set local role authenticated;
+set local "request.jwt.claims"='{"sub":"da100000-0000-4000-8000-000000000001","session_id":"db100000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
+select ok(not exists(select 1 from jsonb_array_elements(nuet_api.dodo_my_billing()#>'{data,payments}') r
+  where r->>'external_ref'='pay_method_verification'),'learner payment history excludes card verification records');
+reset role;
 select * from finish();
 rollback;

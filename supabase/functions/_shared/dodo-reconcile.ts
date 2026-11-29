@@ -39,6 +39,11 @@ function paymentIds(payment: Data): string[] {
   return Array.isArray(payment.subscription_ids) ? payment.subscription_ids : [];
 }
 
+export function paymentMethodAuthorization(payment: Data) {
+  return payment.is_update_payment_method === true && payment.total_amount === 0 &&
+    (payment.service_periods == null || (Array.isArray(payment.service_periods) && payment.service_periods.length === 0));
+}
+
 function normalizedPayment(payment: Data, subscription?: string) {
   const state = ["succeeded","failed","cancelled"].includes(payment.status) ? payment.status : "processing";
   const periods: Data[] = Array.isArray(payment.service_periods)
@@ -59,6 +64,7 @@ async function paymentSnapshot(provider: DodoProvider, payment: Data, subscripti
   if (paymentIds(payment).length !== 1 || paymentIds(payment)[0] !== subscription) {
     throw new BillingError("BILLING_ASSOCIATION",422,true);
   }
+  if (paymentMethodAuthorization(payment)) return null;
   const record = normalizedPayment(payment,subscription);
   for (const refund of payment.refunds ?? []) {
     validateBusiness(refund,business);
@@ -95,6 +101,9 @@ async function applyJob(cfg: Config, provider: DodoProvider, business: string, j
     matchingPayment = await provider.call("/payments/" + paymentId);
     validateBusiness(matchingPayment,business);
     if (matchingPayment.payment_id !== paymentId) throw new BillingError("BILLING_ASSOCIATION",422,true);
+    if (job.resource_kind === "payment" && paymentMethodAuthorization(matchingPayment)) {
+      return await rpc(cfg,"dodo_ignore_payment_authorization",{ receipt,token });
+    }
     const ids = paymentIds(matchingPayment);
     if (!ids.length) {
       if (job.resource_kind !== "payment" || matchingPayment.status === "succeeded") throw new BillingError("PAYMENT_PENDING_ASSOCIATION",503);
@@ -125,7 +134,8 @@ async function applyJob(cfg: Config, provider: DodoProvider, business: string, j
   // The pinned offer supplies the currency here. SQL verifies each settled Payment independently.
   const snapshot = { ...reference, customer,subscription:subscriptionId,product:subscription.product_id,
     state:subscription.status,currency,periodFrom:subscription.previous_billing_date,
-    periodEnd:subscription.next_billing_date,cancelScheduled:subscription.cancel_at_next_billing_date,payments };
+    periodEnd:subscription.next_billing_date,cancelScheduled:subscription.cancel_at_next_billing_date,
+    payments:payments.filter((payment)=>payment!==null) };
   return await rpc(cfg,"dodo_apply_snapshot",{ receipt,token,snapshot });
 }
 

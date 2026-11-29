@@ -206,7 +206,7 @@ npm exec -- supabase db reset --no-seed
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 
-**Dodo Payments TEST — сквозная приёмка открыта.** Владелец утвердил NUEThub Premium за 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Четыре миграции и три Edge Functions применены только в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Реальный TEST API подтвердил цену первого платежа и продлений. Endpoint webhook настроен для 25 событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Тесты](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
+**Dodo Payments TEST — сквозная приёмка открыта.** Владелец утвердил NUEThub Premium за 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Пять миграций и три Edge Functions применены только в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). На 5000 KZT подтверждены и первая оплата, и штатное продление. Endpoint webhook настроен для 25 событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Тесты](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|

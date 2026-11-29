@@ -10,6 +10,14 @@
 
 ## M6
 
+Откройте [проверочный Profile](http://127.0.0.1:55179/workspace/profile) в обычном браузере, войдите как `billing@nuet.test` и нажмите **Manage payment method**. Подтвердите, что видны подписка и управление способом оплаты. Автоматизированный Chromium открыл ссылку TEST, затем Vercel вернул код проверки браузера 21.
+
+Пароль открывается локальным окном Windows под тем же профилем, который запустил Codex.
+
+```powershell
+powershell.exe -NoProfile -File C:\NUEThub\coverage\uat-access\Show-UatPassword.ps1 -Role billing
+```
+
 Webhook Dodo Payments TEST настроен через официальный API. Для повторной настройки или ротации ключа используйте следующие шаги.
 
 1. В [Dodo Payments Dashboard](https://app.dodopayments.com) переключитесь в **Test Mode**. Откройте **Developer → Webhooks → Add endpoint**.
