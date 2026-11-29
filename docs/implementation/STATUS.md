@@ -6,7 +6,7 @@
 
 Для ручной приёмки опубликована ветка `codex/m5` и открыт [PR №2](https://github.com/arystanmuslim2010-creator/NUEThub/pull/2). [Чеклист Student и Admin](MANUAL_ACCEPTANCE.md) · [Адрес тестовой платформы](http://127.0.0.1:55173/#workspace)
 
-Исправления UAT‑01–03, миграции и инструкция повторной регистрации MFA описаны в [UAT_FIXES.md](UAT_FIXES.md).
+Исправления UAT‑01–05, миграции и инструкция повторной регистрации MFA описаны в [UAT_FIXES.md](UAT_FIXES.md). Порядок выкладки приведён в [BETA_DEPLOYMENT.md](BETA_DEPLOYMENT.md).
 
 ## M0 · Architecture & Baseline Audit
 
