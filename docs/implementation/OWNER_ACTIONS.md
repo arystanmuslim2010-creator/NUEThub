@@ -10,7 +10,7 @@
 
 ## M6
 
-Откройте [проверочный Profile](http://127.0.0.1:55179/workspace/profile) в обычном браузере, войдите как `billing@nuet.test` и нажмите **Manage payment method**. Подтвердите, что видны подписка и управление способом оплаты. Автоматизированный Chromium открыл ссылку TEST, затем Vercel вернул код проверки браузера 21.
+Владелец подтвердил открытие Customer Portal для `billing@nuet.test` в обычном браузере. При повторной проверке откройте [Profile](http://127.0.0.1:55179/workspace/profile) и нажмите **Manage payment method**.
 
 Пароль открывается локальным окном Windows под тем же профилем, который запустил Codex.
 
@@ -20,7 +20,7 @@ powershell.exe -NoProfile -File C:\NUEThub\coverage\uat-access\Show-UatPassword.
 
 Ручной Replay можно использовать для повторной приёмки. Автоматический повтор от Dodo TEST уже подтверждён. В **Test Mode → Developer → Webhooks → Logs** найдите доставленное `payment.succeeded` для `billing@nuet.test` на endpoint NUEThub-staging, откройте попытку и нажмите **Replay**. [Официальная инструкция Replay](https://docs.dodopayments.com/developer-resources/webhooks#replaying-and-recovering-messages)
 
-В Dodo **Test Mode** откройте детали единственного платежа `refund@nuet.test` на 5000 KZT. В нём должен быть подтверждённый возврат 1000 KZT. Если **Initiate Refund → Partial refund** показывает остаток ровно 4000 KZT и нет незавершённого возврата, попробуйте вернуть этот остаток. Сообщите итоговый статус или текст ошибки. В случае отказа передайте поддержке Dodo идентификатор этого тестового платежа и время запроса через официальный канал поддержки. [Правила Dodo для возвратов](https://docs.dodopayments.com/features/transactions/refunds)
+Возврат остатка 4000 KZT через TEST Dashboard подтверждён подписанным webhook и сверкой staging. Для валюты портала передайте поддержке Dodo, что `Subscription.currency` равна `USD`, а `Payment.currency` первого платежа и штатного продления равна `KZT`, при явно заданной `billing_currency=KZT` в checkout. Идентификаторы TEST-подписки и платежа можно передать через официальный канал поддержки. [Отчёт о сверке](M6_TEST_REPORT.md)
 
 Для подтверждения спора нужен сценарий со стороны Dodo для тестовой карточной подписки в KZT. В открытой документации спор для KZT-карты не описан. Опубликованные примеры через ACH и SEPA используют другие валюты, а ACH требует разового платежа. Перед закрытием этого пункта запросите в поддержке Dodo способ инициировать спор по согласованному TEST-продукту. [Тестовые сценарии Dodo](https://docs.dodopayments.com/miscellaneous/testing-process)
 

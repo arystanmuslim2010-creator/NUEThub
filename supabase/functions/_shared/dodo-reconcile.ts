@@ -45,7 +45,11 @@ export function paymentMethodAuthorization(payment: Data) {
 }
 
 export function refundCoverage(refund: Data, payment: Data) {
-  // Dodo identifies full refunds explicitly, even when the refund amount is in settlement currency.
+  // The dashboard can mark the final remainder as a full refund. Keep its exact amount in the payment currency.
+  if (refund.currency === payment.currency && Number.isSafeInteger(refund.amount)) {
+    return { amount:refund.amount,currency:refund.currency };
+  }
+  // A full refund may return a settlement-currency amount instead.
   if (refund.is_partial === false) return { amount:payment.total_amount,currency:payment.currency };
   return { amount:refund.amount,currency:refund.currency ?? payment.currency };
 }

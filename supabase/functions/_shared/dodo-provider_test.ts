@@ -66,3 +66,12 @@ Deno.test("uses the original charge for a full refund and preserves partial refu
   if (complete.amount!==500000 || complete.currency!=="KZT" || partial.amount!==1000 || partial.currency!=="USD")
     throw new Error("Refund coverage is not in the verified payment amount and currency");
 });
+
+Deno.test("a dashboard full refund of the remainder preserves its exact KZT amount",()=>{
+  const payment={currency:"KZT",total_amount:500000};
+  const partial=refundCoverage({is_partial:true,currency:"KZT",amount:100000},payment);
+  const remaining=refundCoverage({is_partial:false,currency:"KZT",amount:400000},payment);
+  if (partial.amount!==100000 || remaining.amount!==400000 || remaining.currency!=="KZT") {
+    throw new Error("Dashboard refunds must sum to the original payment without overstating a refund entry");
+  }
+});
