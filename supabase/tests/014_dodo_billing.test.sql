@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions;
-select plan(51);
+select plan(53);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('da100000-0000-4000-8000-000000000001','m6-billing-a@example.invalid',now()),
@@ -90,6 +90,8 @@ select is(nuet_api.dodo_admin_billing(pg_temp.actor(),'support')#>>'{error,code}
 select is(nuet_api.dodo_owner_action(pg_temp.actor(),'cancel')#>>'{error,code}','PERMISSION_DENIED','learner cannot schedule staff cancellation');
 set local "request.jwt.claims"='{"sub":"da100000-0000-4000-8000-000000000001","session_id":"db100000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select is(nuet_api.get_access()#>>'{data,plan}','premium','eligible Dodo entitlement enters existing Premium rules');
+select is((nuet_api.get_access()#>>'{data,paidThrough}')::timestamptz,now()+interval '2 months',
+  'existing access snapshot exposes the actual Dodo paid period');
 reset role;
 set local role service_role;
 select is(pg_temp.apply_receipt(6,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
@@ -129,6 +131,8 @@ select is(pg_temp.apply_receipt(10,'cancelled',pg_temp.pay('pay_renewal','succee
 reset role;
 select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'refunded','fully refunded payment is excluded');
 select is((nuet_private.current_plan(pg_temp.actor(),now()+interval '1 month')).code,'free','only the independent first payment retains access');
+select is((nuet_private.dodo_billing_view(pg_temp.actor())#>>'{subscription,paidThrough}')::timestamptz,
+  now()+interval '1 month','billing displays the remaining coverage after refunding a newer period');
 
 set local role service_role;
 select set_config('fixture.old_receipt',nuet_api.dodo_enqueue_event('msg_delayed',repeat('d',64),'subscription.active',

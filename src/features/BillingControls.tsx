@@ -11,12 +11,15 @@ const subscriptionLabels: Record<string,string> = {
   pending:"Pending subscription",active:"Active subscription",on_hold:"On hold",past_due:"Payment failed",
   paused:"Paused",cancelled:"Cancelled",failed:"Payment failed",expired:"Expired",
 };
+const checkPayment = "Checking payment with Dodo Payments. Saved access appears when verification is complete.";
+const cancelPending = "Cancellation request sent. Paid access remains available through the current period.";
+const cancelConfirmed = "Auto-renewal is off. Paid access continues through the current period.";
 
 export function BillingSummary({ data }: { data: BillingView }) {
   const { subscription, payments } = data;
   return <>
     {subscription && <dl className="grid2">
-      <div><dt>Subscription</dt><dd>{subscription.cancelScheduled && subscription.status==="active"
+      <div><dt>Subscription</dt><dd>{subscription.cancelScheduled && !["cancelled","expired","failed"].includes(subscription.status)
         ? "Cancellation scheduled" : subscriptionLabels[subscription.status] ?? subscription.status}</dd></div>
       {subscription.paidThrough && <div><dt>Last paid period ends</dt><dd>{date(subscription.paidThrough)}</dd></div>}
       {subscription.nextBilling && subscription.status==="active" && !subscription.cancelScheduled &&
@@ -60,7 +63,7 @@ export function BillingControls({ refresh }: { refresh: () => void }) {
       }).catch((cause)=>{ if (!stop.signal.aborted) setQuoteError(cause.message); });
       if (returning.current) {
         returning.current=false;
-        setNotice("Checking payment with Dodo Payments. Saved access appears when verification is complete.");
+        setNotice(checkPayment);
         actOnBilling({action:"refresh"}).catch((cause)=>{ if (!stop.signal.aborted) setError(cause.message); });
       }
     }).catch(()=>{});
@@ -68,25 +71,37 @@ export function BillingControls({ refresh }: { refresh: () => void }) {
   },[]);
 
   const state=data?.checkout?.state;
-  const processing=open.includes(state) || notice.startsWith("Checking") || notice.startsWith("Cancellation request");
+  const processing=open.includes(state) || notice===checkPayment || notice===cancelPending;
   useEffect(()=>{
     if (!processing) return;
-    let stopped=false;
-    const interval=window.setInterval(()=>{
-      myBilling().then((view)=>{
-        if (stopped) return;
+    const stop = new AbortController();
+    let timer: number;
+    async function readStatus() {
+      try {
+        const view = await myBilling(stop.signal);
+        if (stop.signal.aborted) return;
         setData(view);
-        if (view.subscription?.accessState==="active" && view.payments.some((p)=>p.state==="captured")) {
-          if (view.subscription?.cancelScheduled) setNotice("Auto-renewal is off. Paid access continues through the current period.");
-          else if (notice.startsWith("Checking")) setNotice("TEST payment verified.");
+        if (notice===cancelPending && view.subscription?.cancelScheduled) {
+          setNotice(cancelConfirmed);
+        } else if ((notice===checkPayment || open.includes(state)) && !open.includes(view.checkout?.state)) {
+          if (view.payments[0]?.state==="failed") {
+            setNotice("The last TEST payment failed. You can check or resume checkout.");
+          } else if (view.subscription?.accessState==="active" && view.payments.some((p)=>p.state==="captured")) {
+            setNotice("TEST payment verified.");
+          } else {
+            setNotice("Billing status is up to date.");
+          }
           refresh();
-        } else if (view.payments[0]?.state==="failed") {
-          setNotice("The last TEST payment failed. You can check or resume checkout.");
         }
-      }).catch(()=>{});
-    },6000);
-    return ()=>{stopped=true;window.clearInterval(interval);};
-  },[processing,notice,refresh]);
+      } catch {
+        // A later check can recover from a temporary interruption.
+      } finally {
+        if (!stop.signal.aborted) timer = window.setTimeout(readStatus,6000);
+      }
+    }
+    timer = window.setTimeout(readStatus,6000);
+    return ()=>{stop.abort(); window.clearTimeout(timer);};
+  },[processing,notice,refresh,state]);
 
   if (!data?.enabled) return null;
   const subscription = data.subscription;
@@ -104,8 +119,7 @@ export function BillingControls({ refresh }: { refresh: () => void }) {
       if (hosted) { window.location.assign(hosted); return; }
       if (action==="portal") throw new Error("The TEST customer portal is unavailable.");
       if (action==="cancel") setCancel(false);
-      setNotice(action==="cancel" ? "Cancellation request sent. Paid access remains available through the current period."
-        : "Checking payment with Dodo Payments. Saved access appears when verification is complete.");
+      setNotice(action==="cancel" ? cancelPending : checkPayment);
       setData(await myBilling());
       refresh();
     } catch(cause) {

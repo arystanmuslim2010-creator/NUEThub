@@ -44,6 +44,12 @@ export function paymentMethodAuthorization(payment: Data) {
     (payment.service_periods == null || (Array.isArray(payment.service_periods) && payment.service_periods.length === 0));
 }
 
+export function refundCoverage(refund: Data, payment: Data) {
+  // Dodo identifies full refunds explicitly, even when the refund amount is in settlement currency.
+  if (refund.is_partial === false) return { amount:payment.total_amount,currency:payment.currency };
+  return { amount:refund.amount,currency:refund.currency ?? payment.currency };
+}
+
 function normalizedPayment(payment: Data, subscription?: string) {
   const state = ["succeeded","failed","cancelled"].includes(payment.status) ? payment.status : "processing";
   const periods: Data[] = Array.isArray(payment.service_periods)
@@ -69,8 +75,7 @@ async function paymentSnapshot(provider: DodoProvider, payment: Data, subscripti
   for (const refund of payment.refunds ?? []) {
     validateBusiness(refund,business);
     if (refund.payment_id !== payment.payment_id) throw new BillingError("BILLING_ASSOCIATION",422,true);
-    record.adjustments.push({ id: remoteId(refund.refund_id), kind: "refund",state: refund.status,
-      amount: refund.amount ?? (refund.is_partial === false ? payment.total_amount : null),currency: refund.currency ?? payment.currency });
+    record.adjustments.push({ id: remoteId(refund.refund_id),kind:"refund",state:refund.status,...refundCoverage(refund,payment) });
   }
   for (const dispute of payment.disputes ?? []) {
     validateBusiness(dispute,business);

@@ -1,5 +1,5 @@
 import { BillingError, checkoutInput, DodoProvider, productId } from "./dodo.ts";
-import { paymentMethodAuthorization } from "./dodo-reconcile.ts";
+import { paymentMethodAuthorization, refundCoverage } from "./dodo-reconcile.ts";
 
 const input = checkoutInput("actor","fixture@example.invalid","http://127.0.0.1:55179");
 const sample = { currency:"KZT",total_price:500000,current_breakup:{total_amount:500000},
@@ -57,4 +57,12 @@ Deno.test("an explicit zero-amount card authorization is not a charge",()=>{
       paymentMethodAuthorization({...authorization,is_update_payment_method:false}) ||
       paymentMethodAuthorization({...authorization,total_amount:500000}) ||
       paymentMethodAuthorization({...authorization,service_periods:[{}]})) throw new Error("Invalid authorization classification");
+});
+
+Deno.test("uses the original charge for a full refund and preserves partial refund currency",()=>{
+  const payment={currency:"KZT",total_amount:500000};
+  const complete=refundCoverage({is_partial:false,currency:"USD",amount:1000},payment);
+  const partial=refundCoverage({is_partial:true,currency:"USD",amount:1000},payment);
+  if (complete.amount!==500000 || complete.currency!=="KZT" || partial.amount!==1000 || partial.currency!=="USD")
+    throw new Error("Refund coverage is not in the verified payment amount and currency");
 });

@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BillingSummary } from "../src/features/BillingControls";
 import { amountMinor, checkoutInput, config, DodoProvider, hostedUrl, productId } from "../supabase/functions/_shared/dodo";
 import { eventResource } from "../supabase/functions/_shared/dodo-reconcile";
 import { testHostedUrl } from "../src/services/supabase/dodoBilling";
@@ -72,5 +75,15 @@ describe("Dodo TEST provider adapter",()=>{
     expect(()=>eventResource({type:"subscription.renewed",data:{payload_type:"Payment",subscription_id:"sub_fixture"}})).toThrow();
     expect(eventResource({type:"constructor.active",data:{}})).toBeNull();
     expect(eventResource({type:"payment.unrecognized",data:{}})).toBeNull();
+  });
+  it("shows scheduled cancellation after reloading an on-hold subscription",()=>{
+    const profile=renderToStaticMarkup(createElement(BillingSummary,{data:{enabled:true,checkout:null,payments:[],subscription:{
+      status:"on_hold",paidThrough:"2026-12-29T13:22:39.921Z",cancelScheduled:true,accessState:"active",
+      nextBilling:"2026-12-29T13:34:49.672Z",
+    }}}));
+    expect(profile).toContain("Cancellation scheduled");
+    expect(profile).toContain("Last paid period ends");
+    expect(profile).toContain(">Off<");
+    expect(profile).not.toContain("Next billing date");
   });
 });

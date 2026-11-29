@@ -18,6 +18,10 @@
 powershell.exe -NoProfile -File C:\NUEThub\coverage\uat-access\Show-UatPassword.ps1 -Role billing
 ```
 
+Для ручного подтверждения повтора откройте **Test Mode → Developer → Webhooks → Logs**. Найдите уже доставленное `payment.succeeded` именно для `billing@nuet.test` на endpoint NUEThub-staging. Откройте попытку, нажмите **Replay** и сообщите HTTP-статус и значение `duplicate`, если оно видно. Подписанное тело и ключ не нужны. [Официальная инструкция Replay](https://docs.dodopayments.com/developer-resources/webhooks#replaying-and-recovering-messages)
+
+Для подтверждения спора нужен сценарий со стороны Dodo для тестовой карточной подписки в KZT. В открытой документации спор для KZT-карты не описан. Опубликованные примеры через ACH и SEPA используют другие валюты, а ACH требует разового платежа. Перед закрытием этого пункта запросите в поддержке Dodo способ инициировать спор по согласованному TEST-продукту. [Тестовые сценарии Dodo](https://docs.dodopayments.com/miscellaneous/testing-process)
+
 Webhook Dodo Payments TEST настроен через официальный API. Для повторной настройки или ротации ключа используйте следующие шаги.
 
 1. В [Dodo Payments Dashboard](https://app.dodopayments.com) переключитесь в **Test Mode**. Откройте **Developer → Webhooks → Add endpoint**.

@@ -46,3 +46,4 @@ Endpoint TEST `https://zugrtquwhgtmksbcmnzd.supabase.co/functions/v1/billing-dod
 - `20261129210000_m6_dodo_reconciliation.sql` — атомарное согласование статуса и доступа.
 - `20261129211000_m6_billing_management.sql` — reconciliation, платёж без подписки, Owner MFA и аудит.
 - `20261129212000_m6_card_authorizations.sql` — отдельная классификация нулевых авторизаций и обработка их записей без удаления данных.
+- `20261129213000_m6_paid_through_projection.sql` — Profile и Admin показывают дату действующего Dodo entitlement после полного возврата более позднего платежа. Миграция применена и проверена в NUEThub-staging.
