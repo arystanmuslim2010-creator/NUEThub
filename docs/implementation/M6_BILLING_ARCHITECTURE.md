@@ -35,7 +35,7 @@ Endpoint TEST `https://zugrtquwhgtmksbcmnzd.supabase.co/functions/v1/billing-dod
 | `NUETHUB_DODO_APP_ORIGIN` | Проверочный origin `http://127.0.0.1:55179` |
 | `NUETHUB_DODO_RECONCILE_KEY` | Случайный ключ задания reconciliation, передаваемый в `x-nuet-reconcile-key` |
 
-Функции `billing-dodo`, `billing-dodo-webhook` и `billing-dodo-reconcile` используют встроенные Supabase secrets. Периодический вызов reconciliation выполняется через серверный защищённый endpoint. Клиент видит только публичный Supabase ключ, разрешённые hosted URLs и собственные статусы.
+Функции `billing-dodo`, `billing-dodo-webhook` и `billing-dodo-reconcile` используют встроенные Supabase secrets. В NUEThub-staging задание `nuethub-dodo-test-reconcile` вызывает защищённый endpoint каждые пять минут через `pg_cron` и `pg_net`. Токен читается из Vault по имени `nuethub_m6_dodo_reconcile`. При ротации обновите запись Vault и `NUETHUB_DODO_RECONCILE_KEY` в Edge Secrets. Клиент видит только публичный Supabase ключ, разрешённые hosted URLs и собственные статусы.
 
 ## Миграции
 

@@ -89,6 +89,10 @@ export function remoteId(value: unknown, prefix?: string): string {
   return value;
 }
 
+export function providerInterval(value: unknown): string {
+  return typeof value === "string" ? value.toLowerCase() : "";
+}
+
 export function hostedUrl(value: unknown, kind: "checkout" | "portal"): string {
   const parsed = typeof value === "string" ? URL.parse(value) : null;
   const allowed = kind === "checkout" ? [checkoutOrigin] :
@@ -125,11 +129,13 @@ export class DodoProvider {
   async product(): Promise<string> {
     const product = await this.call("/products/" + productId);
     const price = product.price;
-    const months = price?.subscription_period_interval === "year" ? Number(price.subscription_period_count) * 12 :
-      price?.subscription_period_interval === "month" ? Number(price.subscription_period_count) : 0;
+    const term = providerInterval(price?.subscription_period_interval);
+    const months = term === "year" ? Number(price.subscription_period_count) * 12 :
+      term === "month" ? Number(price.subscription_period_count) : 0;
     if (product.product_id !== productId || product.is_recurring !== true || product.archived ||
       price?.currency !== currency || price?.price !== amountMinor || price.tax_inclusive !== true ||
-      price.payment_frequency_count !== 1 || price.payment_frequency_interval !== "month" || months <= 1 ||
+      price.payment_frequency_count !== 1 || providerInterval(price.payment_frequency_interval) !== "month" ||
+      !Number.isSafeInteger(months) || months <= 1 ||
       Number(price.trial_period_days ?? 0) !== 0 || Number(price.discount_bps ?? price.discount ?? 0) !== 0 || price.purchasing_power_parity) {
       throw new BillingError("BILLING_OFFER_MISMATCH", 422, true);
     }

@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions;
-select plan(40);
+select plan(44);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('da100000-0000-4000-8000-000000000001','m6-billing-a@example.invalid',now()),
@@ -129,5 +129,26 @@ select is(pg_temp.apply_receipt(10,'cancelled',pg_temp.pay('pay_renewal','succee
 reset role;
 select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'refunded','fully refunded payment is excluded');
 select is((nuet_private.current_plan(pg_temp.actor(),now()+interval '1 month')).code,'free','only the independent first payment retains access');
+
+set local role service_role;
+select set_config('fixture.old_receipt',nuet_api.dodo_enqueue_event('msg_delayed',repeat('d',64),'subscription.active',
+  now()-interval '1 hour','subscription','sub_m6localfixture')#>>'{data,receipt}',true);
+select set_config('fixture.old_job',nuet_api.dodo_claim_events(current_setting('fixture.old_receipt')::uuid)::text,true);
+select is(nuet_api.dodo_apply_snapshot(current_setting('fixture.old_receipt')::uuid,gen_random_uuid(),'{}')#>>'{error,code}',
+  'REVISION_CONFLICT','unrelated worker token cannot write a queued event');
+reset role;
+update nuet_private.billing_events set lease_until=clock_timestamp()+interval '1 minute'
+where id=current_setting('fixture.old_receipt')::uuid;
+set local role service_role;
+select is(nuet_api.dodo_apply_snapshot(current_setting('fixture.old_receipt')::uuid,
+  (current_setting('fixture.old_job')::jsonb#>>'{data,0,processing_token}')::uuid,jsonb_build_object(
+    'accountId',pg_temp.actor(),'checkoutId',current_setting('fixture.dodo_checkout'),'customer','cus_m6localfixture',
+    'subscription','sub_m6localfixture','product','pdt_0Nszpl7eew4DAKOUbfZ3J','currency','KZT','state','active',
+    'periodFrom',now()-interval '1 day','periodEnd',now()+interval '2 months','cancelScheduled',false,'payments',pg_temp.pay('pay_renewal')
+  ))#>>'{data,state}','ignored','late snapshot cannot overwrite a more recent reconciliation');
+reset role;
+select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'refunded','late event preserves refunded status');
+select is((select provider_state from nuet_private.subscriptions where account_id=pg_temp.actor() and provider='dodo_test'),
+  'cancelled','late event preserves cancelled subscription');
 select * from finish();
 rollback;

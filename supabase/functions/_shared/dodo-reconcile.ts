@@ -1,4 +1,4 @@
-import { BillingError, DodoProvider, productId, remoteId, rpc, uuid, type Config, type Data } from "./dodo.ts";
+import { BillingError, DodoProvider, productId, providerInterval, remoteId, rpc, uuid, type Config, type Data } from "./dodo.ts";
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void };
 
 export const events = {
@@ -107,7 +107,7 @@ async function applyJob(cfg: Config, provider: DodoProvider, business: string, j
   const subscription = await provider.call("/subscriptions/" + subscriptionId);
   if (subscription.subscription_id !== subscriptionId || subscription.product_id !== productId ||
     subscription.quantity !== 1 || subscription.tax_inclusive !== true ||
-    subscription.payment_frequency_count !== 1 || subscription.payment_frequency_interval !== "month") {
+    subscription.payment_frequency_count !== 1 || providerInterval(subscription.payment_frequency_interval) !== "month") {
     throw new BillingError("BILLING_ASSOCIATION",422,true);
   }
   const reference = association(subscription);
