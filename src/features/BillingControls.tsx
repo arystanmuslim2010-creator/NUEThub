@@ -1,89 +1,147 @@
 import { useEffect, useRef, useState } from "react";
-import { readData } from "../services/supabase/account";
-import { supabase } from "../services/supabase/client";
+import { WorkspaceDialog } from "../components/WorkspaceDialog";
+import { actOnBilling, myBilling, testHostedUrl, type BillingView } from "../services/supabase/dodoBilling";
 
-type Offer = { id: string; version: number };
+const date = (value: string) => new Date(value).toLocaleDateString();
+const amount = (minor: number, currency: string) => new Intl.NumberFormat(undefined,{
+  style:"currency",currency,maximumFractionDigits:2,
+}).format(minor/100);
+const open = ["creating","uncertain","pending"];
+const subscriptionLabels: Record<string,string> = {
+  pending:"Pending subscription",active:"Active subscription",on_hold:"On hold",past_due:"Payment failed",
+  paused:"Paused",cancelled:"Cancelled",failed:"Payment failed",expired:"Expired",
+};
+
+export function BillingSummary({ data }: { data: BillingView }) {
+  const { subscription, payments } = data;
+  return <>
+    {subscription && <dl className="grid2">
+      <div><dt>Subscription</dt><dd>{subscription.cancelScheduled && subscription.status==="active"
+        ? "Cancellation scheduled" : subscriptionLabels[subscription.status] ?? subscription.status}</dd></div>
+      {subscription.paidThrough && <div><dt>Last paid period ends</dt><dd>{date(subscription.paidThrough)}</dd></div>}
+      {subscription.nextBilling && subscription.status==="active" && !subscription.cancelScheduled &&
+        <div><dt>Next billing date</dt><dd>{date(subscription.nextBilling)}</dd></div>}
+      <div><dt>Auto-renewal</dt><dd>{subscription.cancelScheduled || ["cancelled","expired","failed"].includes(subscription.status)
+        ? "Off" : "Scheduled by Dodo Payments"}</dd></div>
+    </dl>}
+    {payments.length>0 && <>
+      <h3>Payment history</h3>
+      <div className="tablewrap"><table><thead><tr><th>Date</th><th>Payment</th><th>Status</th><th>Refunded</th></tr></thead>
+        <tbody>{payments.map((row)=><tr key={row.external_ref}>
+          <td>{date(row.paid_at)}</td><td>{amount(row.amount_minor,row.currency)}</td>
+          <td>{row.state==="captured" && row.refund_amount_minor>0 ? "Partially refunded" : row.state}</td>
+          <td>{row.refund_amount_minor>0 ? amount(row.refund_amount_minor,row.currency) : "—"}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+  </>;
+}
 
 export function BillingControls({ refresh }: { refresh: () => void }) {
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const [pending, setPending] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const request = useRef<string | null>(null);
+  const [data,setData] = useState<BillingView>();
+  const [quote,setQuote] = useState<{amountMinor:number;currency:string;checkoutReady:boolean}>();
+  const [quoteError,setQuoteError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [error,setError] = useState("");
+  const [cancel,setCancel] = useState(false);
+  const pending = useRef(false);
+  const request = useRef<string>(undefined);
+  const returning = useRef(new URLSearchParams(window.location.search).get("billing")==="return");
 
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-    const controller = new AbortController();
-    async function loadOffer() {
-      const result = await client.rpc("test_billing_offer").abortSignal(controller.signal);
-      if (result.error || controller.signal.aborted) return;
-      const data = readData(result.data);
-      if (data && typeof data === "object" && !Array.isArray(data) && data.test === true &&
-        typeof data.id === "string" && typeof data.version === "number") {
-        setOffer({ id: data.id, version: data.version });
+  useEffect(()=>{
+    const stop = new AbortController();
+    myBilling(stop.signal).then((view)=>{
+      if (stop.signal.aborted || !view.enabled) return;
+      setData(view);
+      actOnBilling({action:"quote"}).then((value)=>{
+        if (!stop.signal.aborted && value.currency==="KZT" && typeof value.amountMinor==="number" && typeof value.checkoutReady==="boolean")
+          setQuote({currency:value.currency,amountMinor:value.amountMinor,checkoutReady:value.checkoutReady});
+      }).catch((cause)=>{ if (!stop.signal.aborted) setQuoteError(cause.message); });
+      if (returning.current) {
+        returning.current=false;
+        setNotice("Checking payment with Dodo Payments. Saved access appears when verification is complete.");
+        actOnBilling({action:"refresh"}).catch((cause)=>{ if (!stop.signal.aborted) setError(cause.message); });
       }
-    }
-    void loadOffer().catch(() => {});
-    return () => controller.abort();
-  }, []);
+    }).catch(()=>{});
+    return ()=>stop.abort();
+  },[]);
 
-  if (!offer || !supabase) return null;
-  const client = supabase;
-  const billingOffer = offer;
+  const state=data?.checkout?.state;
+  const processing=open.includes(state) || notice.startsWith("Checking") || notice.startsWith("Cancellation request");
+  useEffect(()=>{
+    if (!processing) return;
+    let stopped=false;
+    const interval=window.setInterval(()=>{
+      myBilling().then((view)=>{
+        if (stopped) return;
+        setData(view);
+        if (view.subscription?.accessState==="active" && view.payments.some((p)=>p.state==="captured")) {
+          if (view.subscription?.cancelScheduled) setNotice("Auto-renewal is off. Paid access continues through the current period.");
+          else if (notice.startsWith("Checking")) setNotice("TEST payment verified.");
+          refresh();
+        } else if (view.payments[0]?.state==="failed") {
+          setNotice("The last TEST payment failed. You can check or resume checkout.");
+        }
+      }).catch(()=>{});
+    },6000);
+    return ()=>{stopped=true;window.clearInterval(interval);};
+  },[processing,notice,refresh]);
 
-  async function checkout() {
-    if (busy) return;
-    setBusy(true);
-    setMessage("");
-    request.current ??= crypto.randomUUID();
+  if (!data?.enabled) return null;
+  const subscription = data.subscription;
+  const manage = subscription && ["active","on_hold","past_due","paused"].includes(subscription.status);
+  const active = manage || subscription?.status==="pending" ||
+    (subscription?.paidThrough && Date.parse(subscription.paidThrough)>Date.now() && subscription.accessState!=="revoked");
+
+  async function perform(action: "checkout"|"portal"|"cancel"|"refresh") {
+    if (pending.current) return;
+    pending.current=true;setBusy(true);setError("");
     try {
-      const result = await client.functions.invoke("billing-checkout", {
-        body: { offer_id: billingOffer.id, expected_offer_version: billingOffer.version, request_id: request.current },
-      });
-      if (result.error) throw result.error;
-      const data = readData(result.data);
-      if (!data || typeof data !== "object" || Array.isArray(data) || data.test !== true) throw new Error();
-      setPending(true);
-      setMessage("TEST checkout created. Access changes after the signed event is verified.");
-    } catch {
-      setMessage("TEST checkout could not be confirmed. Retry to keep the same request.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function verify() {
-    setBusy(true);
-    try {
-      const result = await client.rpc("billing_status");
-      if (result.error) throw result.error;
-      const status = readData(result.data);
-      if (!status || typeof status !== "object" || Array.isArray(status)) throw new Error();
-      if (status.state === "active") {
-        setMessage("TEST checkout verified.");
-      } else if (status.state === "failed" || status.state === "expired") {
-        setMessage("TEST checkout has ended.");
-        setPending(false);
-        request.current = null;
-      } else {
-        setMessage("TEST checkout is pending verification.");
-      }
+      if (action==="checkout") request.current ??= crypto.randomUUID();
+      const result=await actOnBilling(action==="checkout" ? {action,requestId:request.current} : {action});
+      const hosted=testHostedUrl(result.url,action==="portal");
+      if (hosted) { window.location.assign(hosted); return; }
+      if (action==="portal") throw new Error("The TEST customer portal is unavailable.");
+      if (action==="cancel") setCancel(false);
+      setNotice(action==="cancel" ? "Cancellation request sent. Paid access remains available through the current period."
+        : "Checking payment with Dodo Payments. Saved access appears when verification is complete.");
+      setData(await myBilling());
       refresh();
-    } catch {
-      setMessage("TEST status is unavailable. Try again.");
-    } finally {
-      setBusy(false);
-    }
+    } catch(cause) {
+      if (action==="checkout" && (cause.code==="PROVIDER_REJECTED" || cause.code==="VALIDATION_ERROR")) request.current=undefined;
+      setError(cause instanceof Error ? cause.message : "Billing is temporarily unavailable.");
+    } finally { pending.current=false;setBusy(false); }
   }
 
-  return (
-    <div className="stack">
-      <p className="small muted">TEST billing · No real payment</p>
-      <div><button className="btn outline" disabled={busy} onClick={pending ? verify : checkout}>
-        {pending ? "Check TEST status" : "Start TEST checkout"}
-      </button></div>
-      {message && <p role="status">{message}</p>}
+  return <div className="stack">
+    <h3>NUEThub Premium · TEST</h3>
+    {quote ? <p>{amount(quote.amountMinor,quote.currency)} per calendar month, tax included. No trial.</p> :
+      <p className="muted">{quoteError || "Checking the TEST offer…"}</p>}
+    <p className="small muted">Free includes limited practice, a mock preview and 5-minute Vocabulary.
+      Premium includes the full catalogue, custom mocks, 10-minute Vocabulary and expanded analytics.</p>
+    <BillingSummary data={data} />
+    {state==="uncertain" || state==="creating" ? <p role="status">Checkout is being verified. Check the saved status before starting again.</p> : null}
+    {data.payments[0]?.state==="failed" && <p className="notice">The latest TEST payment failed.</p>}
+    {quote && !quote.checkoutReady && <p className="notice">TEST checkout is awaiting webhook configuration.</p>}
+    <div className="row wraprow">
+      {!active && quote?.checkoutReady && !["creating","uncertain"].includes(state) &&
+        <button className="btn primary" disabled={busy} onClick={()=>void perform("checkout")}>
+          {state==="pending" ? "Resume TEST checkout" : "Upgrade to Premium · TEST"}
+        </button>}
+      {manage && <button className="btn outline" disabled={busy} onClick={()=>void perform("portal")}>Manage payment method</button>}
+      {manage && !subscription.cancelScheduled &&
+        <button className="btn outline" disabled={busy} onClick={()=>setCancel(true)}>Cancel subscription</button>}
+      <button className="btn outline" disabled={busy} onClick={()=>void perform("refresh")}>Check payment status</button>
     </div>
-  );
+    {notice && <p role="status">{notice}</p>}
+    {error && <p role="alert">{error}</p>}
+    {cancel && <WorkspaceDialog title="Cancel TEST subscription" onClose={()=>setCancel(false)} busy={busy}>
+      <p>Turn off renewal and keep access through the end of the paid period.</p>
+      <div className="row wraprow">
+        <button className="btn outline" disabled={busy} onClick={()=>setCancel(false)}>Keep subscription</button>
+        <button className="btn primary" disabled={busy} onClick={()=>void perform("cancel")}>Cancel at period end</button>
+      </div>
+    </WorkspaceDialog>}
+  </div>;
 }

@@ -4,6 +4,7 @@ import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ApiError } from "../services/supabase/apiError";
 import { rpc } from "../services/supabase/rpc";
 import { getStudent, listStudents, type StudentDetail, type SupportQuery } from "../services/supabase/studentSupport";
+import { BillingOperations, StaffBilling } from "./StaffBilling";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 const planLabel = (plan: StudentDetail["plan"]) => plan === "premium" ? "Premium" : "Free";
@@ -88,17 +89,18 @@ export function StaffStudents({ owner }: { owner: boolean }) {
         <button className="btn outline smallbtn" disabled={busy || !page.nextCursor}
           onClick={() => page.nextCursor && changePage([...cursors, page.nextCursor])}>Next</button>
       </div>}
-      {student && <StudentProfile owner={owner} student={student} onClose={() => setStudent(undefined)}
+      {student && <StudentProfile owner={owner} student={student} purpose={query.purpose} onClose={() => setStudent(undefined)}
         onChange={async () => {
           setStudent(await getStudent(student.id, query.purpose));
           setPage(await listStudents(query, cursors.at(-1)));
         }} />}
     </>}
+    {owner && <BillingOperations />}
   </section>;
 }
 
-function StudentProfile({ owner, student, onClose, onChange }: {
-  owner: boolean; student: StudentDetail; onClose: () => void; onChange: () => Promise<void>;
+function StudentProfile({ owner, student, purpose, onClose, onChange }: {
+  owner: boolean; student: StudentDetail; purpose: string; onClose: () => void; onChange: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [mfa, setMfa] = useState(false);
@@ -162,6 +164,7 @@ function StudentProfile({ owner, student, onClose, onChange }: {
         <div><dt>Words mastered</dt><dd>{progress.mastered}</dd></div>
         <div><dt>Last learning activity</dt><dd>{dateTime(progress.lastActivity)}</dd></div>
       </dl>
+      <StaffBilling target={student.id} purpose={purpose} owner={owner} />
       {owner && <>
         <h3>Manual Premium</h3>
         <form className="stack" ref={form} onSubmit={changeAccess}>

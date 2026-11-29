@@ -1,3 +1,5 @@
+declare const Deno: { env: { get(name: string): string | undefined } };
+
 export function testBillingConfig() {
   const mode = Deno.env.get("NUETHUB_TEST_BILLING_MODE");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");

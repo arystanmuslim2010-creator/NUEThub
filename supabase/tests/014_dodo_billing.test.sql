@@ -1,0 +1,133 @@
+begin;
+set local search_path=public,extensions;
+select plan(40);
+
+insert into auth.users(id,email,email_confirmed_at) values
+ ('da100000-0000-4000-8000-000000000001','m6-billing-a@example.invalid',now()),
+ ('da100000-0000-4000-8000-000000000002','m6-billing-b@example.invalid',now());
+insert into nuet_private.accounts(id) select id from auth.users where email like 'm6-billing-%@example.invalid';
+insert into nuet_private.profiles(account_id) select id from nuet_private.accounts where id::text like 'da100000-%';
+insert into nuet_private.user_roles(account_id,role)
+ select id,'student' from nuet_private.accounts where id::text like 'da100000-%';
+insert into nuet_private.dodo_test_participants(account_id) values ('da100000-0000-4000-8000-000000000001');
+insert into auth.sessions(id,user_id,aal) values
+ ('db100000-0000-4000-8000-000000000001','da100000-0000-4000-8000-000000000001','aal1'),
+ ('db100000-0000-4000-8000-000000000002','da100000-0000-4000-8000-000000000002','aal1');
+create function pg_temp.actor() returns uuid language sql immutable
+return 'da100000-0000-4000-8000-000000000001'::uuid;
+create function pg_temp.apply_receipt(sequence integer, state text, payments jsonb, cancelled boolean default false)
+returns jsonb language plpgsql as $$
+declare receipt uuid; job jsonb;
+begin
+  receipt:=(nuet_api.dodo_enqueue_event('msg_local_'||sequence,repeat('d',64),'subscription.updated',
+    now()-make_interval(secs=>sequence),'subscription','sub_m6localfixture')#>>'{data,receipt}')::uuid;
+  job:=nuet_api.dodo_claim_events(receipt)#>'{data,0}';
+  return nuet_api.dodo_apply_snapshot(receipt,(job->>'processing_token')::uuid,jsonb_build_object(
+    'accountId',pg_temp.actor(),'checkoutId',current_setting('fixture.dodo_checkout'),'customer','cus_m6localfixture',
+    'subscription','sub_m6localfixture','product','pdt_0Nszpl7eew4DAKOUbfZ3J','currency','KZT','state',state,
+    'periodFrom',now()-interval '1 day','periodEnd',now()+interval '1 month','cancelScheduled',cancelled,'payments',payments));
+end
+$$;
+create function pg_temp.pay(ref text, state text default 'succeeded', value integer default 500000,
+  denom text default 'KZT', paid_until timestamptz default now()+interval '1 month', adjustments jsonb default '[]')
+returns jsonb language sql stable as $$
+  select jsonb_build_array(jsonb_build_object('id',ref,'state',state,'amount',value,'currency',denom,'createdAt',now(),
+    'coveredFrom',now()-interval '1 day','coveredThrough',paid_until,'adjustments',adjustments))
+$$;
+
+grant execute on function pg_temp.actor(),pg_temp.apply_receipt(integer,text,jsonb,boolean),
+  pg_temp.pay(text,text,integer,text,timestamptz,jsonb) to service_role,authenticated;
+
+select ok(not has_function_privilege('anon','nuet_api.dodo_my_billing()','execute'),'anonymous cannot read billing');
+select ok(not has_function_privilege('authenticated','nuet_api.dodo_reserve_checkout(uuid,uuid)','execute'),'learner cannot pass another actor to worker RPC');
+select ok(not has_function_privilege('authenticated','nuet_api.dodo_apply_snapshot(uuid,uuid,jsonb)','execute'),'learner cannot claim Premium');
+select ok(not has_table_privilege('authenticated','nuet_private.dodo_adjustments','select'),'no direct refund data access');
+select ok(not has_table_privilege('service_role','nuet_private.dodo_test_participants','insert'),'allowlist is externally administered');
+
+set local role service_role;
+select is(nuet_api.dodo_reserve_checkout('da100000-0000-4000-8000-000000000002',gen_random_uuid())#>>'{error,code}',
+  'PERMISSION_DENIED','TEST checkout restricted to explicitly allowed UUID');
+select set_config('fixture.dodo_reserve',nuet_api.dodo_reserve_checkout(pg_temp.actor(),gen_random_uuid())::text,true);
+select set_config('fixture.dodo_checkout',current_setting('fixture.dodo_reserve')::jsonb#>>'{data,id}',true);
+select is(current_setting('fixture.dodo_reserve')::jsonb#>>'{data,create}','true','first request reserves creation');
+select is(nuet_api.dodo_reserve_checkout(pg_temp.actor(),gen_random_uuid())#>>'{data,create}','false','concurrent intent does not create another checkout');
+select is(nuet_api.dodo_checkout_result(current_setting('fixture.dodo_checkout')::uuid,'pending','cks_m6localfixture',
+  'https://test.checkout.dodopayments.com/session/example')#>>'{data,state}','pending','persisted hosted session remains pending');
+select is(nuet_api.dodo_enqueue_event('msg_integrity',repeat('b',64),'payment.succeeded',now(),'payment','pay_m6local')#>>'{data,duplicate}',
+  'false','first verified event is durably queued');
+select is(nuet_api.dodo_enqueue_event('msg_integrity',repeat('b',64),'payment.succeeded',now(),'payment','pay_m6local')#>>'{data,duplicate}',
+  'true','identical delivery is a duplicate');
+select is(nuet_api.dodo_enqueue_event('msg_integrity',repeat('c',64),'payment.succeeded',now(),'payment','pay_m6local')#>>'{error,code}',
+  'IDEMPOTENCY_CONFLICT','different body on the same webhook ID is rejected');
+select is(pg_temp.apply_receipt(1,'active',pg_temp.pay('pay_wrong','succeeded',499999))#>>'{data,state}',
+  'quarantined','wrong amount quarantined');
+select is(pg_temp.apply_receipt(2,'active',pg_temp.pay('pay_currency','succeeded',500000,'USD'))#>>'{data,state}',
+  'quarantined','wrong currency quarantined');
+reset role;
+select is((select count(*) from nuet_private.entitlement_grants where source_type='dodo_test' and account_id=pg_temp.actor()),
+  0::bigint,'checkout and mismatched payments grant no access');
+set local role service_role;
+select is(pg_temp.apply_receipt(3,'active',pg_temp.pay('pay_first'))#>>'{data,state}','applied','paid provider period grants access');
+select is(nuet_api.dodo_reserve_checkout(pg_temp.actor(),gen_random_uuid())#>>'{error,code}','ACTIVE_SUBSCRIPTION','active subscription blocks duplicate purchase');
+select is(pg_temp.apply_receipt(4,'on_hold',pg_temp.pay('pay_declined','failed'))#>>'{data,state}',
+  'applied','delayed decline refreshes status');
+reset role;
+select is((select valid_until from nuet_private.entitlement_grants where account_id=pg_temp.actor() and source_type='dodo_test'),
+  now()+interval '1 month','failed renewal preserves paid-through');
+set local role service_role;
+select is(pg_temp.apply_receipt(5,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months'),true)#>>'{data,state}',
+  'applied','successful renewal and scheduled cancellation reconcile');
+reset role;
+select is((select valid_until from nuet_private.entitlement_grants where account_id=pg_temp.actor() and source_type='dodo_test'),
+  now()+interval '2 months','renewal extends to supplied provider boundary');
+select ok((select cancel_at_period_end from nuet_private.subscriptions where account_id=pg_temp.actor() and provider='dodo_test'),
+  'cancellation retains the new paid interval');
+
+set local role authenticated;
+set local "request.jwt.claims"='{"sub":"da100000-0000-4000-8000-000000000002","session_id":"db100000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
+select is(nuet_api.dodo_my_billing()#>'{data,payments}','[]'::jsonb,'other learner sees no billing history');
+select is(nuet_api.dodo_admin_billing(pg_temp.actor(),'support')#>>'{error,code}','PERMISSION_DENIED','learner cannot open staff billing');
+select is(nuet_api.dodo_owner_action(pg_temp.actor(),'cancel')#>>'{error,code}','PERMISSION_DENIED','learner cannot schedule staff cancellation');
+set local "request.jwt.claims"='{"sub":"da100000-0000-4000-8000-000000000001","session_id":"db100000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
+select is(nuet_api.get_access()#>>'{data,plan}','premium','eligible Dodo entitlement enters existing Premium rules');
+reset role;
+set local role service_role;
+select is(pg_temp.apply_receipt(6,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
+  '[{"id":"ref_partial","kind":"refund","state":"succeeded","amount":100000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','partial refund retained');
+select is(pg_temp.apply_receipt(7,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
+  '[{"id":"dis_case","kind":"dispute","state":"dispute_opened","amount":500000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','dispute updates corresponding payment');
+reset role;
+select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'disputed','disputed payment no longer covers its period');
+select is((select valid_until from nuet_private.entitlement_grants where account_id=pg_temp.actor() and source_type='dodo_test'),
+  now()+interval '1 month','independent valid paid period still covers learner');
+
+set local role service_role;
+select is(pg_temp.apply_receipt(8,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
+  '[{"id":"dis_case","kind":"dispute","state":"dispute_won","amount":500000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','a won dispute is reconciled');
+reset role;
+select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'captured','won dispute restores coverage');
+select is((select refund_amount_minor from nuet_private.payment_records where external_ref='pay_renewal'),100000::bigint,
+  'existing partial refund survives dispute resolution');
+select is((nuet_private.current_plan(pg_temp.actor(),now()+interval '2 months')).code,'free','paid-through boundary is exclusive');
+select is((nuet_private.current_plan(pg_temp.actor(),now()+interval '2 months'-interval '1 second')).code,'premium',
+  'paid access is retained until the provider boundary');
+
+set local role service_role;
+select is(pg_temp.apply_receipt(9,'active',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
+  '[{"id":"ref_failed","kind":"refund","state":"failed","amount":400000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','failed refund is reconciled without revoking access');
+reset role;
+select is((select refund_amount_minor from nuet_private.payment_records where external_ref='pay_renewal'),100000::bigint,
+  'a failed refund does not increase the refunded amount');
+set local role service_role;
+select is(pg_temp.apply_receipt(10,'cancelled',pg_temp.pay('pay_renewal','succeeded',500000,'KZT',now()+interval '2 months',
+  '[{"id":"ref_rest","kind":"refund","state":"succeeded","amount":400000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','refunds covering the full amount are reconciled');
+reset role;
+select is((select state from nuet_private.payment_records where external_ref='pay_renewal'),'refunded','fully refunded payment is excluded');
+select is((nuet_private.current_plan(pg_temp.actor(),now()+interval '1 month')).code,'free','only the independent first payment retains access');
+select * from finish();
+rollback;

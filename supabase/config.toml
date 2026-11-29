@@ -46,5 +46,14 @@ verify_jwt = false
 [functions.billing-webhook]
 verify_jwt = false
 
+[functions.billing-dodo]
+verify_jwt = false
+
+[functions.billing-dodo-webhook]
+verify_jwt = false
+
+[functions.billing-dodo-reconcile]
+verify_jwt = false
+
 [functions.question-assets]
 verify_jwt = false

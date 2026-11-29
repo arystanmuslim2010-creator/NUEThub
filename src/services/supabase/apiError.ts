@@ -4,7 +4,8 @@ export type ApiErrorCode =
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
   | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
   | "PREREQUISITE_REQUIRED" | "SECTION_CLOSED" | "REASON_REQUIRED"
-  | "MFA_REQUIRED" | "SESSION_MFA_REQUIRED" | "SUPPORT_MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
+  | "MFA_REQUIRED" | "SESSION_MFA_REQUIRED" | "SUPPORT_MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE"
+  | "ACTIVE_SUBSCRIPTION" | "PROVIDER_UNAVAILABLE" | "BILLING_OFFER_MISMATCH" | "PROVIDER_REJECTED";
 
 const messages: Record<ApiErrorCode, string> = {
   UNAUTHENTICATED: "Sign in again to continue.",
@@ -30,6 +31,10 @@ const messages: Record<ApiErrorCode, string> = {
   SUPPORT_MFA_REQUIRED: "Verify your admin session to open student support.",
   REASON_REQUIRED: "Enter a reason under Advanced Settings for this change.",
   PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
+  ACTIVE_SUBSCRIPTION: "A subscription is already in progress or active.",
+  PROVIDER_UNAVAILABLE: "The payment provider is temporarily unavailable. Check your billing status before retrying.",
+  BILLING_OFFER_MISMATCH: "The provider price could not be confirmed. Checkout is unavailable.",
+  PROVIDER_REJECTED: "The payment provider rejected this request.",
   TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",
 };
 
