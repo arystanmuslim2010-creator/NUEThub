@@ -184,6 +184,15 @@ try {
   assert.equal(await firstDevice.page.getByText("Synthetic explanatory feedback.").count(), 0);
   await firstDevice.page.getByRole("button", { name: /Synthetic correct choice/ }).click();
   await firstDevice.page.waitForFunction(() => document.querySelector(".answer.selected") !== null);
+  await firstDevice.page.waitForURL((url) => url.pathname === "/workspace/question-bank" && url.searchParams.has("session"));
+  const practiceLink = firstDevice.page.url();
+  await firstDevice.page.reload();
+  await firstDevice.page.locator(".answer.selected").waitFor();
+  assert.equal(firstDevice.page.url(), practiceLink);
+  await firstDevice.page.goBack();
+  await firstDevice.btn("Resume practice").waitFor();
+  await firstDevice.page.goForward();
+  await firstDevice.page.locator(".answer.selected").waitFor();
   await firstDevice.screenshot("pending-check", "learner");
   await firstDevice.context.close();
 
@@ -203,6 +212,12 @@ try {
   assert.equal(prior.total, 1);
   const denied = await premium.client.rpc("resume_practice", { session_id: prior.id });
   assert.equal(denied.data.error.code, "NOT_FOUND");
+  const outsider = await workspace(premium, 390, 844);
+  await outsider.page.goto(practiceLink);
+  await outsider.page.getByRole("alert").getByText("That record is unavailable.").waitFor();
+  assert.equal(await outsider.page.getByText(prompts[0], { exact: true }).count(), 0);
+  await outsider.context.close();
+  savedEvidence.practiceUrlRecovery = true;
 
   const client = premium.client;
   const active = data(await client.rpc("start_practice", { mode: "bank", request_id: crypto.randomUUID(),

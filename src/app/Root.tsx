@@ -1,28 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Landing } from "../landing/Landing";
 import { WorkspaceEntry } from "./WorkspaceEntry";
 import type { Page } from "../domain/types";
+import { navigateWorkspace, readWorkspaceRoute, studentHref, studentSections, useWorkspaceAddress, workspaceHome } from "./workspaceRoutes";
 
 /** Marketing and application are separate React surfaces; the workspace is not redesigned. */
-function workspaceLocation() {
-  return (
-    window.location.hash === "#workspace" ||
-    window.location.pathname === "/workspace" ||
-    window.location.pathname.startsWith("/workspace/")
-  );
-}
 export function Root() {
-  const [workspace, setWorkspace] = useState(workspaceLocation);
-  const [requestedPage, setRequestedPage] = useState<Page>();
-  useEffect(() => {
-    const sync = () => setWorkspace(workspaceLocation());
-    window.addEventListener("hashchange", sync);
-    window.addEventListener("popstate", sync);
-    return () => {
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener("popstate", sync);
-    };
-  }, []);
+  const address = useWorkspaceAddress();
+  const route = readWorkspaceRoute(new URL(address, window.location.origin));
+  const workspace = Boolean(route);
   useEffect(() => {
     document.title = workspace
       ? "NUEThub · Preparation workspace"
@@ -31,11 +17,10 @@ export function Root() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [workspace]);
   function openWorkspace(page?: Page) {
-    setRequestedPage(page);
-    if (!workspaceLocation()) window.location.hash = "workspace";
-    setWorkspace(true);
+    const section = studentSections.find(([id]) => id === page);
+    navigateWorkspace(section && page !== "dashboard" ? studentHref({ page: section[0] }) : workspaceHome);
   }
-  return workspace
-    ? <WorkspaceEntry initialPage={requestedPage} />
+  return route
+    ? <WorkspaceEntry route={route} address={address} />
     : <Landing onOpenWorkspace={openWorkspace} />;
 }

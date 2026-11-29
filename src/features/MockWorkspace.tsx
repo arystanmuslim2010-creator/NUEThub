@@ -12,7 +12,9 @@ const filters = [["all","All tests"],["solved","Completed"],["unsolved","Not sta
 type Filter = typeof filters[number][0];
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "The mock tests could not be loaded.";
 
-export function MockWorkspace({ attemptId }: { attemptId?: string }) {
+export function MockWorkspace({ attemptId, onSession, onReturn }: {
+  attemptId?: string; onSession: (id: string) => void; onReturn: () => void;
+}) {
   const [filter,setFilter] = useState<Filter>("all");
   const [catalog,setCatalog] = useState<Awaited<ReturnType<typeof listMockTests>>>(null);
   const [history,setHistory] = useState<Awaited<ReturnType<typeof getExamHistory>>>([]);
@@ -29,7 +31,6 @@ export function MockWorkspace({ attemptId }: { attemptId?: string }) {
   const [subject,setSubject] = useState("");
   const pending = useRef(false);
   const retry = useRef<() => void>(null);
-  const initial = useRef(attemptId);
   const kind = filter === "full" || filter === "math" || filter === "thinking" ? filter : undefined;
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function MockWorkspace({ attemptId }: { attemptId?: string }) {
     const operation = new AbortController();
     setLoading(true);
     Promise.all([listMockTests(kind,cursor ?? undefined,operation.signal),getExamHistory(operation.signal),
-      resumeExam(initial.current || undefined,operation.signal),getBankTaxonomy(operation.signal)])
+      resumeExam(attemptId,operation.signal),getBankTaxonomy(operation.signal)])
       .then(([available,completed,snapshot,taxonomy]) => {
         if (operation.signal.aborted) return;
         setCatalog(available);
@@ -45,11 +46,14 @@ export function MockWorkspace({ attemptId }: { attemptId?: string }) {
         setActive(snapshot && ["active","between"].includes(snapshot.status) ? snapshot.id : null);
         setSubjects(taxonomy.subjects);
         setTopics(taxonomy.topics);
-        if (initial.current) { setCurrent(snapshot); initial.current = null; }
-      }).catch((cause) => { if (!operation.signal.aborted) { initial.current = null; setError(message(cause)); } })
+        if (attemptId) {
+          if (!snapshot) throw new ApiError("NOT_FOUND");
+          setCurrent(snapshot);
+        }
+      }).catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  },[kind,cursor,current,reload]);
+  },[kind,cursor,current,reload,attemptId]);
 
   function run(operation: () => Promise<ExamSnapshot>) {
     if (pending.current) return;
@@ -61,6 +65,7 @@ export function MockWorkspace({ attemptId }: { attemptId?: string }) {
       if (!snapshot) throw new ApiError("NOT_FOUND");
       setCurrent(snapshot);
       setDialog(false);
+      onSession(snapshot.id);
       window.scrollTo(0,0);
     }).catch((cause) => {
       if (cause instanceof ApiError && cause.retryable) retry.current = () => run(operation);
@@ -77,7 +82,7 @@ export function MockWorkspace({ attemptId }: { attemptId?: string }) {
     run(() => startMockTest(id,request));
   }
 
-  if (current) return <ExamPlayer key={current.id} initial={current} onBack={() => { setCurrent(null);window.scrollTo(0,0); }} />;
+  if (current) return <ExamPlayer key={current.id} initial={current} onBack={onReturn} />;
 
   const all = catalog?.items ?? [];
   const papers = all.filter((paper) => filter === "solved" ? Boolean(paper.latest) : filter === "unsolved" ? !paper.latest : true);

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { isAuthApiError } from "@supabase/supabase-js";
 import { header } from "../components/ui";
 import { authRedirect, supabase } from "../services/supabase/client";
+import { rememberAuthDestination } from "./workspaceRoutes";
 
 type AuthMode = "login" | "signup" | "reset" | "recovery";
 
@@ -59,6 +60,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
           break;
         }
         case "signup": {
+          rememberAuthDestination();
           const { error } = await client.auth.signUp({
             email, password, options: { emailRedirectTo: authRedirect() },
           });
@@ -67,6 +69,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
           break;
         }
         case "reset": {
+          rememberAuthDestination(true);
           const { error } = await client.auth.resetPasswordForEmail(email, {
             redirectTo: authRedirect() + "?flow=recovery",
           });
@@ -133,6 +136,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
             {action === "login" && (
               <div><button className="btn outline" disabled={busy} onClick={() => {
                 void run(async () => {
+                  rememberAuthDestination();
                   const { error } = await supabase.auth.signInWithOAuth({
                     provider: "google", options: { redirectTo: authRedirect() },
                   });

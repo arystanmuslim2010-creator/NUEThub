@@ -83,6 +83,16 @@ try {
   await desktop.page.locator(".answer.selected").waitFor();
   await desktop.button("Mark for review").click();
   await desktop.button("Marked").waitFor();
+  const examLink = app + "/workspace/mock-tests?session=" + first.attemptId;
+  await desktop.page.waitForURL(examLink);
+  await desktop.page.reload();
+  await desktop.button("Marked").waitFor();
+  await desktop.page.locator(".answer.selected").waitFor();
+  await desktop.page.goBack();
+  await desktop.button("Resume exam").waitFor();
+  await desktop.page.goForward();
+  await desktop.button("Marked").waitFor();
+  result.attemptUrlRecovery = true;
   await desktop.snapshot(output+"/1440-exam.png");
   await desktop.context.close();
 

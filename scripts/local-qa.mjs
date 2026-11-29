@@ -65,7 +65,7 @@ export async function browserQa() {
     "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
 }
 
-export async function workspacePage(browser, app, account, width, height) {
+export async function workspacePage(browser, app, account, width, height, entry = "/#workspace") {
   assert.equal(new URL(app).hostname,"127.0.0.1", "Browser QA must use a local server");
   const context = await browser.newContext({ viewport: { width, height } });
   const page = await context.newPage();
@@ -73,7 +73,7 @@ export async function workspacePage(browser, app, account, width, height) {
   page.on("pageerror", (error) => faults.push(error.message));
   const nav = page.getByRole("navigation", { name: "Workspace" });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  await page.goto(app + "/#workspace");
+  await page.goto(app + entry);
   await page.getByLabel("Email", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await button("Sign in").click();

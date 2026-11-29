@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import type { Page } from "../domain/types";
 import { App, WorkspaceBrand } from "./App";
 import { AuthEntry } from "./AuthEntry";
 import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
 import { transportApiError } from "../services/supabase/apiError";
+import { callbackPath, navigateWorkspace, takeAuthDestination, type WorkspaceRoute } from "./workspaceRoutes";
 
-export function WorkspaceEntry({ initialPage }: { initialPage?: Page }) {
+export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; address: string }) {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
   const [callbackError, setCallbackError] = useState("");
   const [recovery, setRecovery] = useState(false);
-  const [loadingCallback, setLoadingCallback] = useState(window.location.pathname === "/workspace/auth/callback");
+  const [loadingCallback, setLoadingCallback] = useState(window.location.pathname === callbackPath);
   const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [entryError, setEntryError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -39,7 +39,7 @@ export function WorkspaceEntry({ initialPage }: { initialPage?: Page }) {
     const code = query.get("code");
     const passwordRecovery = query.get("flow") === "recovery";
     if (passwordRecovery && code) setRecovery(true);
-    window.history.replaceState(null, "", "/#workspace");
+    navigateWorkspace(takeAuthDestination(passwordRecovery), true);
     callback.current = (async () => {
       try {
         if (!code) throw new Error();
@@ -87,7 +87,7 @@ export function WorkspaceEntry({ initialPage }: { initialPage?: Page }) {
 
   const pending = loadingCallback || session === undefined;
   if (account && account.id === session?.user.id && !recovery && !pending) {
-    return <App key={account.id} account={account} initialPage={initialPage} onSignOut={signOut}
+    return <App key={account.id} account={account} route={route} address={address} onSignOut={signOut}
       onAccount={(updated) => {
         setAccount((current) => current?.id === updated.id && current.profile.revision <= updated.profile.revision
           ? updated : current);

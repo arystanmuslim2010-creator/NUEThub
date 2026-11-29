@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { bar, btn, icon, metric, subjectIcon, tag } from "../components/ui";
-import type { Page } from "../domain/types";
+import type { StudentDestination } from "../app/workspaceRoutes";
 import { getDashboard, mockKindLabel } from "../services/supabase/progress";
 
-type Destination = { page: Page; id?: string; subject?: string; quick?: boolean };
+type Destination = StudentDestination & { quick?: boolean };
 const ratio = (n: number, total: number) => total ? Math.round(n * 100 / total) : null;
 const raw = (correct: number, total: number) => <>{correct} <small>/ {total}</small></>;
 

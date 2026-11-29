@@ -111,6 +111,12 @@ try {
   await mobile.button("Start adaptive session").click();
   await mobile.button("Start with 3").click();
   await mobile.page.getByText(/Adaptive candidate \d+ /).waitFor();
+  await mobile.page.waitForURL((url) => url.pathname === "/workspace/practice-path" && url.searchParams.has("session"));
+  const practiceLink = mobile.page.url();
+  await mobile.page.reload();
+  await mobile.page.getByText(/Adaptive candidate \d+ /).waitFor();
+  assert.equal(mobile.page.url(), practiceLink);
+  evidence.adaptiveUrlRecovery = true;
   await mobile.snapshot(output + "/390-adaptive.png");
   const active = await call(learner, "resume_practice");
   assert.equal(active.mode, "adaptive");

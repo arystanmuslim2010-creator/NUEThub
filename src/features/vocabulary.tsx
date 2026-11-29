@@ -15,7 +15,9 @@ const percent = (n: number, total: number) => total ? Math.round(n * 100 / total
 const timerLabel = (seconds: number) =>
   Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 
-export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickStart?: boolean } = {}) {
+export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
+  resumeId?: string; quickStart?: boolean; onSession: (id: string) => void; onReturn: () => void;
+}) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getVocabulary>>>(null);
   const [library, setLibrary] = useState<Awaited<ReturnType<typeof listWords>>>(null);
   const [session, setSession] = useState<VocabularySession>(null);
@@ -59,12 +61,19 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
       setSummary(data);
       if (entry.resumeId || (entry.quickStart && data.active)) {
         const value = await resumeVocabulary(entry.resumeId ?? data.active, operation.signal);
-        if (!operation.signal.aborted) accept(value);
+        if (!operation.signal.aborted) {
+          if (!value) throw new ApiError("NOT_FOUND");
+          accept(value);
+          if (!entry.resumeId) onSession(value.id);
+        }
         entry.resumeId = undefined;
         entry.quickStart = false;
       } else if (entry.quickStart) {
         const value = await openVocabulary("mixed", 5, entry.id);
-        if (!operation.signal.aborted) accept(value);
+        if (!operation.signal.aborted) {
+          accept(value);
+          onSession(value.id);
+        }
         entry.quickStart = false;
       }
     }).catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
@@ -118,6 +127,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
       const result = await run(request.current.id);
       if (result?.position !== session?.position || result?.phase !== session?.phase) setChoice(null);
       accept(result);
+      if (result && !session) onSession(result.id);
       request.current = null;
     } catch (cause) {
       if (cause instanceof ApiError && ["REVISION_CONFLICT", "SESSION_CLOSED", "ALREADY_CHECKED", "ACTIVE_SESSION"].includes(cause.code)) {
@@ -125,6 +135,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
           const refreshed = await resumeVocabulary(session?.id);
           setChoice(null);
           accept(refreshed);
+          if (refreshed && !session) onSession(refreshed.id);
           request.current = null;
         } catch (refreshError) { setError(message(refreshError)); }
       } else setError(message(cause));
@@ -138,10 +149,7 @@ export function Vocabulary({ resumeId, quickStart }: { resumeId?: string; quickS
     return execute(session.id + ":" + session.position + ":" + JSON.stringify(action), (key) => updateVocabulary(session, action, key));
   }
   function back() {
-    setError("");
-    setChoice(null);
-    setSession(null);
-    setReload((value) => value + 1);
+    onReturn();
   }
   async function loadMore() {
     if (!library?.next || more) return;

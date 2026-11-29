@@ -9,7 +9,9 @@ const lockLabels: Record<string, string> = {
   premium_required: "Premium", prerequisite_required: "Complete the previous stage", unavailable: "Unavailable",
 };
 
-export function PathWorkspace({ onPractice, initialSubject }: { onPractice: (entry: PracticeEntry) => void; initialSubject?: string }) {
+export function PathWorkspace({ onPractice, initialSubject, onSubject }: {
+  onPractice: (entry: PracticeEntry) => void; initialSubject?: string; onSubject: (id: string) => void;
+}) {
   const [subjects, setSubjects] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>["subjects"]>([]);
   const [subject, setSubject] = useState<string>(null);
   const [path, setPath] = useState<Awaited<ReturnType<typeof getPracticePath>>>(null);
@@ -67,7 +69,7 @@ export function PathWorkspace({ onPractice, initialSubject }: { onPractice: (ent
       <div className="tabs">
         {subjects.map((item) => (
           <button key={item.id} className={item.id === subject ? "active" : ""} disabled={busy}
-            onClick={() => { if (item.id !== subject) { setPath(null); setSubject(item.id); setError(""); } }}>{item.title}</button>
+            onClick={() => { if (item.id !== subject) onSubject(item.id); }}>{item.title}</button>
         ))}
       </div>
       {error && <p className="notice" role="alert">{error} {btn("Reload", () => { setError(""); setLoad((key) => key + 1); },

@@ -96,6 +96,16 @@ try {
   await desktop.button("Known").click();
   await desktop.page.getByText(/5-minute session · 2 of 2/).waitFor();
   const before=await call(free,"resume_vocab");
+  await desktop.page.waitForURL((url) => url.pathname === "/workspace/vocabulary" && url.searchParams.has("session"));
+  const vocabLink=desktop.page.url();
+  await desktop.page.reload();
+  await desktop.page.getByText(/5-minute session · 2 of 2/).waitFor();
+  assert.equal(desktop.page.url(),vocabLink);
+  await desktop.page.goBack();
+  await desktop.button("Resume session").waitFor();
+  await desktop.page.goForward();
+  await desktop.page.getByText(/5-minute session · 2 of 2/).waitFor();
+  report.vocabularyUrlRecovery=true;
   assert.equal(before.items[0].checked,null);
   assert.equal((await call(free,"vocab_summary")).mastered,0);
   await desktop.context.close();
@@ -142,6 +152,8 @@ try {
     await paid.button("Flip vocabulary card").click();
     await paid.button(index===0?"Known":"Still learning").click();
   }
+  await paid.page.getByRole("heading",{name:"Vocabulary test",exact:true}).waitFor();
+  await paid.page.reload();
   await paid.page.getByRole("heading",{name:"Vocabulary test",exact:true}).waitFor();
   for(let index=0;index<3;index++) {
     await paid.page.getByText(new RegExp("10-minute session · "+(index+1)+" of 3")).waitFor();

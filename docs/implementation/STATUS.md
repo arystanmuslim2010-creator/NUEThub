@@ -197,6 +197,13 @@ npm exec -- supabase db reset --no-seed
 - Миграция `20261129203000_t13_student_support.sql`. Регрессии в `013_student_support.test.sql` и `scripts/test-students.mjs`. Порядок ручной проверки указан в [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md), локальные доказательства в `coverage/t13-students/`.
 - Локально прошли typecheck, 30 тестов Vitest, 406 pgTAP и production build. Для ручной приёмки на staging создан подтверждённый `owner@nuet.test`. Пароль доступен локально через Windows DPAPI, первый TOTP регистрируется в Settings → Security.
 
+### URL-маршрутизация Workspace
+
+- Семь разделов Student и восемь разделов Admin получили постоянные URL. Основная страница и прежний вход `/#workspace` сохранены. Неизвестный маршрут или недоступная роль получают соответствующую страницу.
+- Ссылки на Practice, Mock и Vocabulary содержат идентификатор серверной сессии. При обновлении и навигации браузера загружается актуальное состояние с проверкой владельца. Выбранная дисциплина Practice Path также сохраняется в URL.
+- Прямые ссылки сохраняются при входе. Для Google OAuth и почтовых переходов используется прежний callback и одноразовое восстановление сохранённого маршрута.
+- Регрессии маршрутизации в `tests/workspace-routes.test.ts`, `scripts/test-routing-local.mjs` и браузерных сценариях Practice, Mock и Vocabulary. Доказательства в `coverage/workspace-routing/`.
+
 ## M6 — Commercial integration, release readiness (T41–T48)
 
 | ID | Задача | Критерий приёмки | Статус |

@@ -39,7 +39,9 @@ function toFilters(state: Record<BankFilter, string>): BankFilters {
   };
 }
 
-export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onReturn?: () => void }) {
+export function BankWorkspace({ entry, fromPath = false, onSession, onReturn }: {
+  entry?: PracticeEntry; fromPath?: boolean; onSession: (id: string) => void; onReturn: () => void;
+}) {
   const [filters, setFilters] = useState(defaults);
   const [cursorStack, setCursorStack] = useState<BankCursor[]>([]);
   const [data, setData] = useState<BankPage>(null);
@@ -126,6 +128,7 @@ export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onRe
     setSession(snapshot);
     setReviewing(false);
     setDialog(null);
+    onSession(snapshot.id);
     window.scrollTo(0, 0);
   }
 
@@ -178,16 +181,7 @@ export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onRe
   }
 
   function back() {
-    if (onReturn) {
-      onReturn();
-      window.scrollTo(0, 0);
-      return;
-    }
-    setSession(null);
-    setDialog(null);
-    setError("");
-    setNotice("");
-    window.scrollTo(0, 0);
+    onReturn();
   }
 
   function changeFilter(filter: BankFilter, value: string) {
@@ -205,7 +199,11 @@ export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onRe
         btn("Reload", () => { setError(""); setLoadKey((key) => key + 1); }, "outline smallbtn")}
     </div>
   ) : notice ? <div className="notice" role="status">{notice}</div> : null;
-  const closeDialog = () => setDialog(null);
+  const closeDialog = () => {
+    if (entry && "start" in entry && !session) back();
+    else setDialog(null);
+  };
+  const returnTo = fromPath ? "Practice Path" : "Question Bank";
 
   const visibleSubjects = taxonomy?.subjects ?? [];
   const visibleTopics = taxonomy?.topics.filter((topic) => filters.subject === "all" || topic.subjectId === filters.subject) ?? [];
@@ -215,7 +213,7 @@ export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onRe
   return (
     <>
       {session ? session.status === "completed" && session.score && !reviewing ? (
-        <PracticeScoreView {...session.score} returnTo={entry ? "Practice Path" : "Question Bank"} onBack={back}
+        <PracticeScoreView {...session.score} returnTo={returnTo} onBack={back}
           stageNotice={session.mode === "fixed" ? session.score.stagePassed ? "Milestone completed." :
             (session.thresholdBp / 100).toLocaleString() + "% is required to complete this milestone." : undefined}
           onReview={() => { setReviewIndex(0); setReviewing(true); }} />
@@ -278,10 +276,10 @@ export function BankWorkspace({ entry, onReturn }: { entry?: PracticeEntry; onRe
         />
       ) : entry ? (
         <div className="wrap">
-          {header("Practice session", "Practice Path", "")}
+          {header("Practice session", returnTo, "")}
           <div className="card stack">
             {actionStatus ?? <p role="status">{dialog ? "Choose how to continue." : "Loading your practice session…"}</p>}
-            {btn("Return to Practice Path", back, "outline", { disabled: busy })}
+            {btn("Return to " + returnTo, back, "outline", { disabled: busy })}
           </div>
         </div>
       ) : (
