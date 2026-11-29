@@ -61,7 +61,7 @@ export function StaffStudents({ owner }: { owner: boolean }) {
       </label>
       <div className="grid2">
         <label className="field">Search by name or email<input name="search" type="search" maxLength={120} /></label>
-        <label className="field">Plan<select name="plan">
+        <label className="field">Plan<select name="plan" aria-label="Plan">
           <option value="">All plans</option><option value="free">Free</option><option value="premium">Premium</option>
         </select></label>
       </div>
@@ -142,7 +142,7 @@ function StudentProfile({ owner, student, onClose, onChange }: {
   return <WorkspaceDialog title="Student profile" busy={busy} onClose={onClose}>
     <div className="stack">
       <div style={{ overflowWrap: "anywhere" }}>
-        <h3>{student.name || student.email || "Student"}</h3>
+        <h3 tabIndex={0}>{student.name || student.email || "Student"}</h3>
         {student.name && <p>{student.email}</p>}
         <p>{planLabel(student.plan)} · {student.status}</p>
       </div>
@@ -165,7 +165,7 @@ function StudentProfile({ owner, student, onClose, onChange }: {
       {owner && <>
         <h3>Manual Premium</h3>
         <form className="stack" ref={form} onSubmit={changeAccess}>
-          <label className="field">Access action<select name="grant" defaultValue="" required={student.status !== "active"}>
+          <label className="field">Access action<select name="grant" aria-label="Access action" defaultValue="" required={student.status !== "active"}>
             <option value="" disabled={student.status !== "active"}>{student.status === "active" ? "Grant Premium" : "Choose a grant to revoke"}</option>
             {student.manualGrants.map((g) => <option key={g.id} value={g.id}>Revoke grant ending {dateTime(g.validUntil)}</option>)}
           </select></label>

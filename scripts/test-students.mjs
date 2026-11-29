@@ -88,7 +88,9 @@ try {
   await adminPage.page.getByLabel("Plan", { exact: true }).selectOption("premium");
   await adminPage.button("Find students").click();
   await adminPage.button("View profile").click();
-  await adminPage.page.getByRole("dialog", { name: "Student profile" }).getByText("Learning progress").waitFor();
+  const mobileProfile = adminPage.page.getByRole("dialog", { name: "Student profile" });
+  await mobileProfile.getByText("Learning progress").waitFor();
+  assert.equal(await mobileProfile.evaluate((dialog) => dialog.scrollTop), 0, "Profile opens at the top on mobile");
   assert.equal(await adminPage.button("Save Premium change").count(), 0);
   await adminPage.snapshot(out + (staging ? "/stage-390-profile.png" : "/local-390-profile.png"));
   const denied = await admin.client.rpc("admin_revoke_grant", { grant_id: grantId, reason: purpose, ...request() });

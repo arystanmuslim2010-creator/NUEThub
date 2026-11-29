@@ -195,6 +195,7 @@ npm exec -- supabase db reset --no-seed
 - В карточке видны агрегаты практики, Fixed Path, Mock Tests и Vocabulary. Доступ к этому просмотру закрыт для Student, Editor и анонимных запросов. Удалённые записи и действующие аккаунты сотрудников исключены из каталога.
 - Owner выдаёт ограниченный по времени Premium и отзывает конкретный ручной грант с причиной и recent MFA. Операции меняют доступ и сохраняют историю обучения. Подписочные права управляются своим источником. Настройки MFA остаются в Settings → Security.
 - Миграция `20261129203000_t13_student_support.sql`. Регрессии в `013_student_support.test.sql` и `scripts/test-students.mjs`. Порядок ручной проверки указан в [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md), локальные доказательства в `coverage/t13-students/`.
+- Локально прошли typecheck, 30 тестов Vitest, 406 pgTAP и production build. Для ручной приёмки на staging создан подтверждённый `owner@nuet.test`. Пароль доступен локально через Windows DPAPI, первый TOTP регистрируется в Settings → Security.
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 
