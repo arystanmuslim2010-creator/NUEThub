@@ -1,7 +1,9 @@
-name: Frontend baseline
+name: NUEThub CI
 
 on:
   pull_request:
+  push:
+    branches: [main, codex/m5]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +37,38 @@ jobs:
           git -C "$GITHUB_WORKSPACE" archive --format=tar --output="$RUNNER_TEMP/nuethub-scan.tar" HEAD
           ./gitleaks dir --redact=100 --max-archive-depth=1 "$RUNNER_TEMP/nuethub-scan.tar"
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check production bundle for private material
+        shell: bash
+        run: |
+          set +e
+          grep -RIlE 'nuet-local-storage|NUETHUB_TEST_BILLING_SIGNING_KEY|sb_secret_[A-Za-z0-9_-]{16,}|B0-01|original demonstration questions' dist/assets
+          result=$?
+          set -e
+          test "$result" -eq 1
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci
+      - name: Start and rebuild the isolated database
+        run: |
+          npx --no-install supabase db start
+          npx --no-install supabase db reset --no-seed
+      - name: Check migrations, grants, RLS and domain behavior
+        run: npm run test:db
+      - name: Stop the CI stack
+        if: always()
+        run: npx --no-install supabase stop
