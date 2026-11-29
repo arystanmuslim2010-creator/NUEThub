@@ -32,12 +32,12 @@
 | Оплата и выдача Premium | Сквозной Dodo TEST прошёл. Подписанные webhook, Payment Detail и ровно один активный entitlement |
 | Дубликат и replay | Реальный повтор от Dodo после `503` сохранил одну исходную запись. Deno подтвердил отклонение неверной подписи и устаревшего timestamp |
 | Продление и отказ | Новое покрытие берётся из provider service period. Старый оплаченный период сохраняется |
-| Отмена и истечение | Плановая отмена подтверждена в Dodo TEST. Переход на Free на границе paid-through подтверждён в pgTAP |
+| Отмена и истечение | Плановая отмена подтверждена в Dodo TEST. На фактической записи staging SQL вернул Premium за секунду до paid-through и Free на границе и через секунду после неё. Проверочное время передано функции расчёта тарифа без изменения часов или данных |
 | Refund и dispute | Частичный и полный возврат продления подтверждены на staging. Возврат последнего покрывающего платежа и живой спор остаются открытыми. Открытие и разрешение спора проверены в pgTAP |
 | Права | Анонимные, Student, Admin и Owner. Свежий MFA для действий Owner, доступ только к своим платежам |
 | Регрессия | Typecheck, Vitest, pgTAP, production build, браузер, Gitleaks, dependency audit и GitHub Actions |
 
-Локальные артефакты в `coverage/m6/` включают `typecheck.txt`, `test.txt`, `build.txt`, `pgTAP.txt`, `deno-test.txt`, `github-ci.json`, `staging-quote.json`, `pre-payment.json`, `staging-roles.json`, `staging-staff-browser.json`, `learner-one-full-refund.json` и `dodo-real-duplicate.json`.
+Локальные артефакты в `coverage/m6/` включают `typecheck.txt`, `test.txt`, `build.txt`, `pgTAP.txt`, `deno-test.txt`, `github-ci.json`, `staging-quote.json`, `pre-payment.json`, `staging-roles.json`, `staging-staff-browser.json`, `learner-one-full-refund.json`, `dodo-real-duplicate.json` и `staging-expiry-boundary.json`. `staging-current-acceptance.txt` содержит последнюю сверку: у `refund@nuet.test` подтверждены 1000 KZT возврата, отключённое продление и Premium. По двум тестовым аккаунтам записей о спорах нет.
 
 ## Сквозная ручная приёмка
 
