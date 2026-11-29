@@ -39,7 +39,7 @@ select is(nuet_api.admin_publish(gen_random_uuid(), repeat('0',64), 1, gen_rando
   'editor cannot apply an approval');
 set local "request.jwt.claims" = '{"sub":"c0000000-0000-4000-8000-000000000001","session_id":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 select is(nuet_api.admin_review_publish('question', current_setting('fixture.id')::uuid,
-  1, 'Synthetic review') #>> '{error,code}', 'MFA_REQUIRED', 'admin on AAL1 must reverify');
+  1, 'Synthetic review') #>> '{error,code}', 'SESSION_MFA_REQUIRED', 'standard publication needs a verified admin session');
 set local "request.jwt.claims" = '{"sub":"c0000000-0000-4000-8000-000000000001","session_id":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
 select set_config('fixture.pub_review', (nuet_api.admin_review_publish('question', current_setting('fixture.id')::uuid,
   1, 'Synthetic review')->'data')::text, true) is not null as fixture_review;

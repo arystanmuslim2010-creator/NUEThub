@@ -187,6 +187,8 @@ npm exec -- supabase db reset --no-seed
 
 Локально прошли typecheck, Vitest (30), pgTAP (374) и production build. На staging применены две UAT-миграции. Детали, доказательства и инструкция повторной регистрации MFA приведены в [UAT_FIXES.md](UAT_FIXES.md).
 
+Дополнение к UAT‑03. Диалог Publish отдельно сообщает о первом подтверждении сессии и о свежей проверке чувствительных действий. Браузерный сценарий проверяет подсказку до MFA и несколько публикаций после одной проверки в Settings.
+
 ## M6 — Commercial integration, release readiness (T41–T48)
 
 | ID | Задача | Критерий приёмки | Статус |

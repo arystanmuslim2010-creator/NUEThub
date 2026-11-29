@@ -28,7 +28,7 @@ try {
   });
   const publish = { kind: "word", entity_id: word.id, expected_revision: word.revision, ...request() };
   await expectFailure(free.client, "publish_content", publish, "PERMISSION_DENIED");
-  await expectFailure(admin.client, "publish_content", publish, "MFA_REQUIRED");
+  await expectFailure(admin.client, "publish_content", publish, "SESSION_MFA_REQUIRED");
   await verifyMfa(admin.client);
   published = await rpc(admin.client, "publish_content", publish);
   assert.equal(published.status, "published");

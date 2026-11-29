@@ -119,11 +119,6 @@ try {
   const editor = await workspace(admin, 1440, 1000);
   await editor.btn("Admin ↗").click();
   assert.equal(await editor.nav.getByRole("button").count(), 8);
-  await editor.nav.getByRole("button",{name:"Settings",exact:true}).click();
-  await editor.btn("Set up or verify authenticator").click();
-  await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
-  await editor.btn("Verify").click();
-  await editor.page.getByText("Authenticator verified for this session.").waitFor();
   await editor.openBank();
   await editor.btn("Import CSV / JSON").click();
   await editor.page.getByLabel("CSV or JSON file").setInputFiles({
@@ -139,6 +134,18 @@ try {
   const questions = data(await admin.client.rpc("admin_question_list", { scope: "bank" })).items
     .filter((row) => row.topic_id === topic.id).sort((a, b) => a.bank_number - b.bank_number);
   assert.equal(questions.length, 3);
+  await editor.page.getByRole("row").filter({ hasText: "#" + questions[0].bank_number })
+    .getByRole("button", { name: "Publish",exact:true }).click();
+  const unverifiedDialog = editor.page.getByRole("dialog",{name:"Publish question"});
+  await unverifiedDialog.getByRole("button",{name:"Publish",exact:true}).click();
+  await unverifiedDialog.getByText("Verify your admin session once to publish.", { exact: false }).waitFor();
+  await unverifiedDialog.getByRole("button",{name:"Cancel",exact:true}).click();
+  await editor.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await editor.btn("Set up or verify authenticator").click();
+  await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
+  await editor.btn("Verify").click();
+  await editor.page.getByText("Authenticator verified for this session.").waitFor();
+  await editor.openBank();
   for (const question of questions) {
     const draft = data(await admin.client.rpc("admin_get_draft",{question_id:question.id})).draft;
     assert.equal(draft.source,"External acceptance fixture");

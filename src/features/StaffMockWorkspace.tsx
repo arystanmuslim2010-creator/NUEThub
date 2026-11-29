@@ -63,7 +63,7 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
     setError("");
     setNotice("");
     void operation().catch((cause) => {
-      if (cause instanceof ApiError && cause.code === "MFA_REQUIRED") setMfa(true);
+      if (cause instanceof ApiError && cause.requiresAuthenticator) setMfa(true);
       setError(message(cause));
     }).finally(() => { lock.current = false;setBusy(false); });
   }

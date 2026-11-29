@@ -79,7 +79,7 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(""); setNotice("");
     void context().catch((cause) => {
-      if (cause instanceof ApiError && cause.code === "MFA_REQUIRED") setMfa(true);
+      if (cause instanceof ApiError && cause.requiresAuthenticator) setMfa(true);
       setError(cause instanceof Error ? cause.message : "The change could not be saved.");
     }).finally(() => { pending.current = false; setBusy(false); });
   }

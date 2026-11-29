@@ -75,7 +75,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
     setError("");
     setNotice("");
     void operation().catch((cause) => {
-      if (cause instanceof ApiError && cause.code === "MFA_REQUIRED") setMfaNeeded(true);
+      if (cause instanceof ApiError && cause.requiresAuthenticator) setMfaNeeded(true);
       setError(errorMessage(cause));
     }).finally(() => { busyRef.current = false; setBusy(false); });
   }

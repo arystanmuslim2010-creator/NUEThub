@@ -106,7 +106,7 @@ try {
   const editorReview = await editor.client.rpc("admin_review_publish", reviewArgs);
   assert.equal(editorReview.data.error.code, "PERMISSION_DENIED");
   const oldAuth = await publisher.rpc("admin_review_publish", reviewArgs);
-  assert.equal(oldAuth.data.error.code, "MFA_REQUIRED");
+  assert.equal(oldAuth.data.error.code, "SESSION_MFA_REQUIRED");
   await freshAuth(publisher);
   const review = result(await publisher.rpc("admin_review_publish", reviewArgs));
   const released = result(await publisher.rpc("admin_publish", { review_id: review.review_id, manifest_hash: review.manifest_hash,
