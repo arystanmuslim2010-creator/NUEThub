@@ -38,7 +38,11 @@
 
 На `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`) совпадают все 29 версий миграций. SHA-256 SQL в рабочем дереве совпадают с файлами, использованными для staging. RLS включён на всех приватных таблицах. Анонимный доступ к Dashboard и старту Vocabulary закрыт. У клиентской роли нет прямого доступа к ключам словаря и планировщику экзаменов. Тестовые слова заархивированы, временные права отозваны. [Реестр миграций и SHA-256](../../coverage/final/staging-migration-ledger.json) · [Проверка прав](../../coverage/final/staging-grants.json)
 
-В `origin` подтверждены `main` на `002b1d6` и `codex/t04` на `7364aba`. Hosted CI подтверждён для T04. Коммиты M1–M5 и итоговый отчёт сохранены локально в `codex/m5`. Финальная регрессия выполнена на локальном checkout и проверенном staging. [GitHub Actions T04](https://github.com/arystanmuslim2010-creator/NUEThub/actions/runs/46170604565) · [Список изменённых файлов](../../coverage/final/files-M0-M5.txt)
+Ветка `codex/m5` опубликована, открыт PR в `main`. В CI добавлены чистое развёртывание локального Supabase, pgTAP, проверка зависимостей и проверка production bundle. Ранее финальная регрессия была выполнена на локальном checkout и проверенном staging. [PR №2](https://github.com/arystanmuslim2010-creator/NUEThub/pull/2) · [Проверки PR](https://github.com/arystanmuslim2010-creator/NUEThub/pull/2/checks) · [Список изменённых файлов](../../coverage/final/files-M0-M5.txt)
+
+## Ручная приёмка
+
+В NUEThub-staging подготовлены три подтверждённых аккаунта: Student Free, Student Premium и Admin. Premium выдан вручную на 30 дней для приёмки. Публикация через Admin требует recent MFA. На staging размещены 22 Bank-вопроса, два Fixed-этапа, полный 60-вопросный Mock, 30-вопросная секция Mathematics и 14 слов. Контент специально создан для приёмки. Доступы хранятся локально в зашифрованном виде. [Чеклист ручной приёмки](MANUAL_ACCEPTANCE.md) · [Staging preview](http://127.0.0.1:55173/#workspace)
 
 ## Готовность к M6
 

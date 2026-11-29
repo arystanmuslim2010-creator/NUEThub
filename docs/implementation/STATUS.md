@@ -4,6 +4,8 @@
 
 Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Критерии определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md).
 
+Для ручной приёмки опубликована ветка `codex/m5` и открыт [PR №2](https://github.com/arystanmuslim2010-creator/NUEThub/pull/2). [Чеклист Student и Admin](MANUAL_ACCEPTANCE.md) · [Адрес тестовой платформы](http://127.0.0.1:55173/#workspace)
+
 ## M0 · Architecture & Baseline Audit
 
 | ID | Задача | Критерий приёмки | Статус / доказательство |
