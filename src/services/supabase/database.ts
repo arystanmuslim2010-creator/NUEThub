@@ -65,6 +65,8 @@ export type Database = {
 "admin_get_word_draft":
 { Args: { "word_id": string }; Returns: Json
                            },
+"admin_get_student": { Args: { target_account_id: string; purpose: string }; Returns: Json };
+"admin_students": { Args: { purpose: string; search?: string; plan_filter?: string; after_id?: string }; Returns: Json };
 "admin_grant_access":
 { Args: { "reason": string,"request_id": string,"target": string,"valid_until": string }; Returns: Json
                            },

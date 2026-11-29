@@ -3,7 +3,6 @@ import { header } from "../components/ui";
 import type { Page, AdminTab } from "../domain/types";
 import type { WorkspaceAccount } from "../services/supabase/account";
 import { ProfilePage } from "../features/profile";
-import { OwnerTools } from "../features/OwnerTools";
 import { AdminSecurity } from "../features/AdminSecurity";
 import type { PracticeEntry } from "../features/PathWorkspace";
 
@@ -17,6 +16,7 @@ const Dashboard = lazy(async () => ({ default: (await import("../pages/Dashboard
 const Analytics = lazy(async () => ({ default: (await import("../pages/Analytics")).Analytics }));
 const Vocabulary = lazy(async () => ({ default: (await import("../features/vocabulary")).Vocabulary }));
 const StaffVocabulary = lazy(async () => ({ default: (await import("../features/StaffVocabulary")).StaffVocabulary }));
+const StaffStudents = lazy(async () => ({ default: (await import("../features/StaffStudents")).StaffStudents }));
 
 const students: [Page, string][] = [
   ["dashboard", "Dashboard"],
@@ -149,7 +149,9 @@ export function App({ account, initialPage, onSignOut, onAccount, onReload, erro
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", label, "")}
             {admin && active === "settings" && publisher
-              ? <div className="stack"><AdminSecurity />{account.roles.includes("owner") && <OwnerTools />}</div>
+              ? <AdminSecurity />
+              : admin && active === "students" && publisher
+                ? <Suspense fallback={<p role="status">Loading Students…</p>}><StaffStudents owner={account.roles.includes("owner")} /></Suspense>
               : admin && (active === "bank" || active === "archive")
                 ? <Suspense fallback={<p role="status">Loading questions…</p>}>
                     <StaffBankWorkspace key={active} archive={active === "archive"} publisher={publisher} />

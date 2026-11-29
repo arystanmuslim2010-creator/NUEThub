@@ -4,7 +4,7 @@ export type ApiErrorCode =
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
   | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
   | "PREREQUISITE_REQUIRED" | "SECTION_CLOSED" | "REASON_REQUIRED"
-  | "MFA_REQUIRED" | "SESSION_MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
+  | "MFA_REQUIRED" | "SESSION_MFA_REQUIRED" | "SUPPORT_MFA_REQUIRED" | "PAYMENT_NOT_CONFIGURED" | "TEMPORARY_UNAVAILABLE";
 
 const messages: Record<ApiErrorCode, string> = {
   UNAUTHENTICATED: "Sign in again to continue.",
@@ -27,6 +27,7 @@ const messages: Record<ApiErrorCode, string> = {
   SECTION_CLOSED: "This section is closed. Reload the saved exam state.",
   MFA_REQUIRED: "Complete recent verification to continue.",
   SESSION_MFA_REQUIRED: "Verify your admin session once to publish. To set up an authenticator, open Admin → Settings → Security.",
+  SUPPORT_MFA_REQUIRED: "Verify your admin session to open student support.",
   REASON_REQUIRED: "Enter a reason under Advanced Settings for this change.",
   PAYMENT_NOT_CONFIGURED: "Checkout is unavailable.",
   TEMPORARY_UNAVAILABLE: "The workspace is temporarily unavailable. Try again.",
@@ -42,7 +43,7 @@ export class ApiError extends Error {
   }
 
   get requiresAuthenticator() {
-    return this.code === "SESSION_MFA_REQUIRED" || this.code === "MFA_REQUIRED";
+    return this.code === "SESSION_MFA_REQUIRED" || this.code === "SUPPORT_MFA_REQUIRED" || this.code === "MFA_REQUIRED";
   }
 }
 

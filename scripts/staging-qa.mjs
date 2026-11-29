@@ -24,7 +24,7 @@ export async function stagingQa() {
     } catch { throw new Error("Could not update the synthetic QA role on NUEThub-staging"); }
   }
   async function account(role="student") {
-    assert(["student","editor","admin"].includes(role));
+    assert(["student","editor","admin","owner"].includes(role));
     const email="nuethub-isolated-qa-"+crypto.randomUUID()+"@example.com";
     const password=crypto.randomUUID()+"Aa!";
     const created=await worker.auth.admin.createUser({ email,password,email_confirm:true });

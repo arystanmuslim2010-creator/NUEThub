@@ -43,7 +43,7 @@ export async function localQa() {
       "-d","postgres","-v","ON_ERROR_STOP=1","-Atqc",query]).then((signed) => signed.stdout.trim());
   }
   async function makeAccount(role = "student") {
-    assert(["student","editor","admin"].includes(role));
+    assert(["student","editor","admin","owner"].includes(role));
     const email = "nuethub-qa-" + crypto.randomUUID() + "@example.com";
     const password = crypto.randomUUID() + "Aa!";
     const created = await worker.auth.admin.createUser({ email,password,email_confirm:true });
