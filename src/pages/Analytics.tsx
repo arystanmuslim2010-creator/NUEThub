@@ -1,285 +1,153 @@
-import { subjects, short, topicLists } from "../data/demo";
-import {
-  status,
-  unique,
-  firstAttempts,
-  accuracy,
-  rate,
-  pct,
-  bestMock,
-} from "../domain/selectors";
-import { go } from "../app/navigation";
-import { showPastExam } from "../features/mocks";
-import {
-  safe,
-  keyed,
-  tag,
-  btn,
-  bar,
-  metric,
-  header,
-  subjectIcon,
-} from "../components/ui";
-import { store, ui } from "../app/store";
+import { useEffect, useState } from "react";
+import { bar, btn, header, metric, tag } from "../components/ui";
+import { ApiError } from "../services/supabase/apiError";
+import { getBankTaxonomy } from "../services/supabase/practice";
+import { getAnalytics, mockKindLabel } from "../services/supabase/progress";
 
-export function Analytics() {
-  let a = rate(),
-    aa = firstAttempts();
-  let d = Array.from({ length: 7 }, (_, i) => {
-    let t = new Date();
-    t.setDate(t.getDate() - 6 + i);
-    let key = t.toISOString().slice(0, 10);
-    return {
-      label: t.toLocaleDateString("en-US", { weekday: "short" }),
-      n: store.db.attempts.filter((x) => x.date.slice(0, 10) === key).length,
-    };
+const ratio = (correct: number, evidence: number) => evidence ? Math.round(100 * correct / evidence) : null;
+
+export function Analytics({ onMock }: { onMock: (id: string) => void }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAnalytics>>>(null);
+  const [period, setPeriod] = useState(7);
+  const [subject, setSubject] = useState("");
+  const [topic, setTopic] = useState("");
+  const [mode, setMode] = useState("");
+  const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    getAnalytics({ period, subject_ids: subject ? [subject] : undefined, topic_ids: topic ? [topic] : undefined,
+      kind: mode || undefined }, controller.signal).then((response) => {
+      if (!controller.signal.aborted) setData(response);
+    }).catch((cause) => {
+      if (controller.signal.aborted) return;
+      if (cause instanceof ApiError && cause.code === "PLAN_REQUIRED" && (period !== 7 || subject || topic || mode)) {
+        setData(null); setPeriod(7); setSubject(""); setTopic(""); setMode("");
+      } else {
+        setError(cause instanceof Error ? cause.message : "Analytics could not be loaded.");
+        setData(null);
+      }
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [period, subject, topic, mode, reload]);
+  const advanced = data?.advanced === true;
+  useEffect(() => {
+    if (!advanced) return;
+    const controller = new AbortController();
+    getBankTaxonomy(controller.signal).then((value) => { if (!controller.signal.aborted) setTaxonomy(value); })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Filters could not be loaded."); });
+    return () => controller.abort();
+  }, [advanced, reload]);
+
+  const dates = data?.daily ?? [];
+  const bucket = Math.max(1, Math.ceil(dates.length / 7));
+  const chart = dates.filter((_, index) => index % bucket === 0).map((first, index) => {
+    const days = dates.slice(index * bucket, (index + 1) * bucket);
+    return { date: first.date, last: days[days.length - 1].date, n: days.reduce((sum, day) => sum + day.checked, 0) };
   });
-  let mx = Math.max(1, ...d.map((x) => x.n));
-  let best = bestMock(),
-    timed = aa.filter((x) => Number.isFinite(x.seconds)),
-    sec = timed.length
-      ? Math.round(timed.reduce((n, x) => n + x.seconds, 0) / timed.length)
-      : null;
-  let topics = subjects
-    .flatMap((s, i) =>
-      topicLists[i].map((t) => {
-        let l = aa.filter((x) => x.subject === i && x.topic === t);
-        return { s: i, t, n: l.length, r: accuracy(l) };
-      }),
-    )
-    .filter((x) => x.n)
-    .sort((a, b) => a.r - b.r);
-  return (
-    <>
-      <div className={"wrap"}>
-        {header(
-          "Performance insights",
-          "Analytics",
-          "Understand what you know, where you lose points, and what to practice next.",
-        )}
-        <div className={"grid4"}>
-          {metric(
-            "First-attempt accuracy",
-            a === null ? "—" : a + "%",
-            "Excludes repeat attempts",
-          )}
-          {metric("Unique questions", unique(), "All practice sources")}
-          {metric(
-            "Average practice time",
-            sec === null ? "—" : sec + "s",
-            "Per checked first answer",
-          )}
-          {metric("Mock exams", store.db.mocks.length, "Completed simulations")}
-        </div>
-        <div className={"section"}>
-          <div className={"main-split"}>
-            <div className={"card"}>
-              <div className={"row between"}>
-                <h3>{"Weekly activity"}</h3>
-                {tag("Last 7 days")}
-              </div>
-              <div className={"chart"}>
-                {keyed(
-                  d.map((x) => (
-                    <>
-                      <div className={"baritem"}>
-                        <span>{x.n}</span>
-                        <div
-                          style={{ height: Math.max(2, (x.n / mx) * 75) + "%" }}
-                        ></div>
-                        <span>{x.label}</span>
-                      </div>
-                    </>
-                  )),
-                )}
-              </div>
-            </div>
-            <div className={"card"}>
-              <h3>{"By subject"}</h3>
-              {keyed(
-                subjects.map((s, i) => {
-                  let l = aa.filter((x) => x.subject === i),
-                    r = accuracy(l);
-                  return (
-                    <>
-                      <div style={{ marginTop: "19px" }}>
-                        <div className={"row between"}>
-                          <span>{s}</span>
-                          <b>{r === null ? "—" : r + "%"}</b>
-                        </div>
-                        <div style={{ marginTop: "7px" }}>
-                          {bar(r || 0, r >= 75)}
-                        </div>
-                        <span className={"small muted"}>
-                          {l.length}
-                          {" questions"}
-                        </span>
-                      </div>
-                    </>
-                  );
-                }),
-              )}
-            </div>
+  const maximum = Math.max(1, ...chart.map((point) => point.n));
+  const formatDay = (date: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...options });
+
+  return <div className="wrap">
+    {header("Performance insights", "Analytics", "Understand what you know, where you lose points, and what to practice next.")}
+    {error && <p role="alert">{error} {btn("Retry", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
+    {loading && <p role="status">Loading Analytics…</p>}
+    {advanced && <div className="card row wraprow">
+      <label className="field">Period<select value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+        {[7, 30, 90].map((days) => <option key={days} value={days}>Last {days} days</option>)}
+      </select></label>
+      <label className="field">Subject<select value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(""); }}>
+        <option value="">All subjects</option>
+        {taxonomy?.subjects.map((choice) => <option value={choice.id} key={choice.id}>{choice.title}</option>)}
+      </select></label>
+      <label className="field">Topic<select value={topic} onChange={(event) => setTopic(event.target.value)}>
+        <option value="">All topics</option>
+        {taxonomy?.topics.filter((choice) => !subject || choice.subjectId === subject).map((choice) =>
+          <option value={choice.id} key={choice.id}>{choice.title}</option>)}
+      </select></label>
+      <label className="field">Practice mode<select value={mode} onChange={(event) => setMode(event.target.value)}>
+        <option value="">All practice</option><option value="bank">Question Bank</option><option value="generated">Generated practice</option>
+        <option value="fixed">Fixed Path</option><option value="adaptive">Adaptive Path</option>
+      </select></label>
+    </div>}
+    {data && <>
+      <div className="grid4">
+        {metric("First-attempt accuracy", data.firstAccuracy === null ? "—" : data.firstAccuracy + "%", data.firstCount + " first attempts")}
+        {metric("Unique questions", data.unique, data.total + " checked attempts")}
+        {metric("Average practice time", data.averageSeconds === null ? "—" : data.averageSeconds + "s", "Estimated active time per first check")}
+        {metric("Mock exams", data.mocks.count, "Completed simulations · all time")}
+      </div>
+      <div className="section main-split">
+        <div className="card">
+          <div className="row between"><h3>{data.days === 7 ? "Weekly activity" : "Practice activity"}</h3>{tag("Last " + data.days + " days")}</div>
+          <p className="small muted">Checked answers · {data.timezone}</p>
+          <div className="chart">
+            {chart.map((day) => <div className="baritem" key={day.date} aria-label={day.date + " to " + day.last + ": " + day.n + " checked"}>
+              <span>{day.n}</span><div style={{ height: Math.max(2, day.n / maximum * 75) + "%" }} />
+              <span>{formatDay(day.date, data.days === 7 ? { weekday: "short" } : { month: "short", day: "numeric" })}</span>
+            </div>)}
           </div>
         </div>
-        <div className={"section"}>
-          <div className={"main-split"}>
-            <div className={"card"}>
-              <h3>{"Topic performance"}</h3>
-              {topics.length ? (
-                keyed(
-                  topics.map((x) => (
-                    <>
-                      <div style={{ marginTop: "16px" }}>
-                        <div className={"row between"}>
-                          <span>
-                            {safe(x.t)}{" "}
-                            <small className={"muted"}>{short[x.s]}</small>
-                          </span>
-                          <b>
-                            {x.r}
-                            {"%"}
-                          </b>
-                        </div>
-                        <div style={{ margin: "7px 0" }}>
-                          {bar(x.r, x.r >= 75)}
-                        </div>
-                        <span className={"small muted"}>
-                          {x.n}
-                          {" first attempts"}
-                        </span>
-                      </div>
-                    </>
-                  )),
-                )
-              ) : (
-                <>
-                  <div className={"empty"}>
-                    {
-                      "Complete questions to reveal your strengths and weaknesses."
-                    }
-                  </div>
-                </>
-              )}
-            </div>
-            <div className={"card"}>
-              <h3>{"Next recommended focus"}</h3>
-              <div className={"line"}></div>
-              {topics.length ? (
-                <>
-                  <div className={"iconbox blue"}>
-                    {subjectIcon(topics[0].s)}
-                  </div>
-                  <h2 style={{ margin: "16px 0 8px" }}>{safe(topics[0].t)}</h2>
-                  <p className={"muted"}>
-                    {topics[0].r}
-                    {
-                      "% first-attempt accuracy. Practice this topic to improve."
-                    }
-                  </p>
-                  {btn(
-                    "Practice this topic",
-                    (event: any) => {
-                      practiceWeak(topics[0].s, safe(topics[0].t));
-                    },
-                    "primary",
-                    { style: { marginTop: "15px" } },
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className={"muted"}>
-                    {
-                      "There is not enough evidence yet. Start with your structured path."
-                    }
-                  </p>
-                  {btn(
-                    "Go to Practice Path",
-                    (event: any) => {
-                      go("path");
-                    },
-                    "primary",
-                    { style: { marginTop: "15px" } },
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+        <div className="card">
+          <h3>By subject</h3>
+          {data.subjects.map((entry) => {
+            const accuracy = ratio(entry.correct, entry.evidence);
+            return <div key={entry.id} style={{ marginTop: 19 }}>
+              <div className="row between"><span>{entry.title}</span><b>{accuracy === null ? "—" : accuracy + "%"}</b></div>
+              {accuracy !== null && <div style={{ marginTop: 7 }}>{bar(accuracy, accuracy >= 75)}</div>}
+              <span className="small muted">{entry.evidence} first attempts</span>
+            </div>;
+          })}
         </div>
-        <div className={"section"}>
-          <div className={"sectionhead"}>
-            <h2>{"Mock history"}</h2>
+      </div>
+      <div className="section main-split">
+        <div className="card">
+          <h3>Topic performance</h3>
+          {!advanced && <p className="small muted">Detailed topic breakdown and filters are available on Premium.</p>}
+          {advanced && !data.topics.length && <p className="small muted">No first attempts match these filters.</p>}
+          {data.topics.map((entry) => {
+            const accuracy = ratio(entry.correct, entry.evidence);
+            return <div key={entry.subject + ":" + entry.id} style={{ marginTop: 16 }}>
+              <div className="row between"><span>{entry.title}</span><b>{accuracy === null ? "—" : accuracy + "%"}</b></div>
+              {accuracy !== null && <div style={{ margin: "7px 0" }}>{bar(accuracy, accuracy >= 75)}</div>}
+              <span className="small muted">{entry.evidence} first attempts{entry.evidence < 5 ? " · small sample" : ""}</span>
+            </div>;
+          })}
+        </div>
+        <div className="card">
+          <h3>Vocabulary</h3>
+          <div className="row between"><span>Mastered words</span><b>{data.vocabulary.mastered}</b></div>
+          <div className="row between"><span>Known or learned</span><b>{data.vocabulary.learned}</b></div>
+          <div className="row between"><span>Due for review</span><b>{data.vocabulary.due}</b></div>
+          <div className="row between"><span>Review streak</span><b>{data.vocabulary.streak} days</b></div>
+        </div>
+      </div>
+      <div className="section">
+        <div className="sectionhead"><h2>Mock exam results</h2></div>
+        <div className="main-split">
+          <div className="card"><h3>Best raw scores by format</h3>
+            {!data.mocks.best.length && <p className="muted">No completed mock exams yet.</p>}
+            {data.mocks.best.map((score) => <div className="row between wraprow" key={score.id}>
+              <span>{mockKindLabel(score.kind)} · {score.formatLabel}</span><b>{score.correct} / {score.total}</b>
+            </div>)}
           </div>
-          <div className={"card tablewrap"}>
-            {store.db.mocks.length ? (
-              <>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{"Test"}</th>
-                      <th>{"Raw result"}</th>
-                      <th>{"Accuracy"}</th>
-                      <th>{"Date"}</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {keyed(
-                      store.db.mocks
-                        .slice()
-                        .reverse()
-                        .map((e) => (
-                          <>
-                            <tr>
-                              <td>{safe(e.title)}</td>
-                              <td>
-                                {e.correct}
-                                {" / "}
-                                {e.total}
-                              </td>
-                              <td>
-                                {pct(e.correct, e.total)}
-                                {"%"}
-                              </td>
-                              <td>
-                                {new Date(e.finished).toLocaleDateString()}
-                              </td>
-                              <td>
-                                {btn(
-                                  "Review",
-                                  (event: any) => {
-                                    showPastExam(e.id);
-                                  },
-                                  "outline smallbtn",
-                                  {},
-                                )}
-                              </td>
-                            </tr>
-                          </>
-                        )),
-                    )}
-                  </tbody>
-                </table>
-              </>
-            ) : (
-              <>
-                <div className={"empty"}>{"No mock exam results yet."}</div>
-              </>
-            )}
+          <div className="card tablewrap"><h3>Recent completed mocks</h3>
+            {data.mocks.recent.length ? <table>
+              <thead><tr><th>Mock</th><th>Raw score</th><th>Review</th></tr></thead>
+              <tbody>{data.mocks.recent.map((score) => <tr key={score.id}>
+                <td>{mockKindLabel(score.kind)}<br /><small>{score.preview ? "Preview · " : ""}{score.retake ? "Retake" : "First attempt"}</small></td>
+                <td>{score.correct} / {score.total}</td>
+                <td>{btn("Review", () => onMock(score.id), "outline smallbtn", { "aria-label": "Review " + mockKindLabel(score.kind) })}</td>
+              </tr>)}</tbody>
+            </table> : <p className="muted">Completed mocks will appear here.</p>}
           </div>
         </div>
       </div>
-    </>
-  );
-}
-
-export function practiceWeak(s, t) {
-  ui.bank = {
-    subject: String(s),
-    topic: t,
-    difficulty: "all",
-    status: "all",
-    search: "",
-  };
-  go("bank");
+    </>}
+  </div>;
 }

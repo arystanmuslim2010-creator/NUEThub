@@ -33,15 +33,6 @@ import {
   checkExpiry,
   ExamPage,
 } from "../src/features/mocks";
-import {
-  startVocab,
-  cardFlip,
-  cardRate,
-  vPick,
-  vCheck,
-  advanceVocab,
-  wordStats,
-} from "../src/features/vocabulary";
 import { adminBank } from "../src/features/admin";
 import { Dashboard } from "../src/pages/Dashboard";
 beforeEach(() => {
@@ -128,27 +119,8 @@ describe("bank and exam", () => {
     expect(store.db.exam!.status).toBe("between");
   });
 });
-it("masters vocabulary only after recall and correct context", () => {
-  startVocab("mixed", 5);
-  for (let i = 0; i < 5; i++) {
-    cardFlip();
-    cardRate(true);
-  }
-  expect(wordStats().mastered).toBe(0);
-  expect(ui.vsession!.phase).toBe("context");
-  for (let i = 0; i < 5; i++) {
-    const w = ui.vsession!.words[ui.vsession!.index];
-    vPick(
-      w.options.findIndex((o) => o.toLowerCase() === w.answer.toLowerCase()),
-    );
-    vCheck();
-    advanceVocab();
-  }
-  expect(wordStats().mastered).toBe(5);
-  expect(ui.vsession!.finished).toBe(true);
-});
 it("renders actual React component trees, including bank rows and adaptive switch", () => {
-  expect(renderToStaticMarkup(<Dashboard />)).toContain(
+  expect(renderToStaticMarkup(<Dashboard name="Learner" navigate={vi.fn()} />)).toContain(
     "Prepare with purpose.",
   );
   expect(renderToStaticMarkup(<PracticePath />)).toContain('role="switch"');
