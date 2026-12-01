@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions;
-select plan(53);
+select plan(61);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('da100000-0000-4000-8000-000000000001','m6-billing-a@example.invalid',now()),
@@ -185,5 +185,28 @@ set local "request.jwt.claims"='{"sub":"da100000-0000-4000-8000-000000000001","s
 select ok(not exists(select 1 from jsonb_array_elements(nuet_api.dodo_my_billing()#>'{data,payments}') r
   where r->>'external_ref'='pay_method_verification'),'learner payment history excludes card verification records');
 reset role;
+set local role service_role;
+select is(pg_temp.apply_receipt(11,'cancelled',pg_temp.pay('pay_first','succeeded',500000,'KZT',now()+interval '1 month',
+  '[{"id":"dis_first","kind":"dispute","state":"dispute_opened","amount":500000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','open dispute is applied to the last covering payment');
+reset role;
+select is((nuet_private.current_plan(pg_temp.actor(),clock_timestamp())).code,'free','only paid coverage is suspended during a dispute');
+set local role service_role;
+select is(pg_temp.apply_receipt(12,'cancelled',pg_temp.pay('pay_first','succeeded',500000,'KZT',now()+interval '1 month',
+  '[{"id":"dis_first","kind":"dispute","state":"dispute_challenged","amount":500000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','challenge updates the same dispute');
+reset role;
+select is((nuet_private.current_plan(pg_temp.actor(),clock_timestamp())).code,'free','challenge alone does not restore paid coverage');
+set local role service_role;
+select is(pg_temp.apply_receipt(13,'cancelled',pg_temp.pay('pay_first','succeeded',500000,'KZT',now()+interval '1 month',
+  '[{"id":"dis_first","kind":"dispute","state":"dispute_lost","amount":500000,"currency":"KZT"}]'))#>>'{data,state}',
+  'applied','lost dispute reaches terminal status');
+reset role;
+select is((select count(*) from nuet_private.dodo_adjustments where external_ref='dis_first'),1::bigint,
+  'open, challenge and loss update one dispute ledger entry');
+select is((select state from nuet_private.payment_records where external_ref='pay_first'),'disputed',
+  'lost dispute keeps the payment excluded');
+select is((nuet_private.current_plan(pg_temp.actor(),clock_timestamp())).code,'free','lost dispute does not restore paid coverage');
+
 select * from finish();
 rollback;

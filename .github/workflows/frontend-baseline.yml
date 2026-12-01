@@ -43,7 +43,7 @@ jobs:
       - name: Validate Dodo Edge Functions and webhook signature
         run: |
           npm exec --yes --package=deno@2.9.6 -- deno check --no-lock --node-modules-dir=none supabase/functions/billing-dodo/index.ts supabase/functions/billing-dodo-webhook/index.ts supabase/functions/billing-dodo-reconcile/index.ts
-          npm exec --yes --package=deno@2.9.6 -- deno test --no-lock --node-modules-dir=none supabase/functions/_shared/dodo-signature_test.ts supabase/functions/_shared/dodo-provider_test.ts
+          npm exec --yes --package=deno@2.9.6 -- deno test --no-lock --node-modules-dir=none supabase/functions/_shared/dodo-signature_test.ts supabase/functions/_shared/dodo-provider_test.ts supabase/functions/_shared/dodo-dispute_test.ts
       - run: npm run build
       - name: Check production bundle for private material
         shell: bash

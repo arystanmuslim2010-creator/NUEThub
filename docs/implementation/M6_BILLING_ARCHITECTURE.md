@@ -25,6 +25,8 @@ Endpoint TEST `https://zugrtquwhgtmksbcmnzd.supabase.co/functions/v1/billing-dod
 
 [Webhooks](https://docs.dodopayments.com/developer-resources/webhooks) · [Каталог событий](https://docs.dodopayments.com/developer-resources/webhooks/intents/webhook-events-guide) · [Checkout](https://docs.dodopayments.com/api-reference/checkout-sessions/create)
 
+Dodo TEST по ответу поддержки не генерирует карточный dispute webhook для KZT-подписки. Для проверки используется изолированная симуляция с локальным ключом и отдельными данными PostgreSQL. `dodo wh trigger` генерирует неподписанные примеры. Настройки staging требуют действительную подпись Dodo для всех событий. [Проверки M6](M6_TEST_REPORT.md#изолированная-симуляция-dispute)
+
 ## Переменные среды
 
 | Переменная | Назначение |

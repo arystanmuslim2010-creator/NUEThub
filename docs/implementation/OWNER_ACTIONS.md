@@ -20,9 +20,9 @@ powershell.exe -NoProfile -File C:\NUEThub\coverage\uat-access\Show-UatPassword.
 
 Ручной Replay можно использовать для повторной приёмки. Автоматический повтор от Dodo TEST уже подтверждён. В **Test Mode → Developer → Webhooks → Logs** найдите доставленное `payment.succeeded` для `billing@nuet.test` на endpoint NUEThub-staging, откройте попытку и нажмите **Replay**. [Официальная инструкция Replay](https://docs.dodopayments.com/developer-resources/webhooks#replaying-and-recovering-messages)
 
-Возврат остатка 4000 KZT через TEST Dashboard подтверждён подписанным webhook и сверкой staging. Для валюты портала передайте поддержке Dodo, что `Subscription.currency` равна `USD`, а `Payment.currency` первого платежа и штатного продления равна `KZT`, при явно заданной `billing_currency=KZT` в checkout. Идентификаторы TEST-подписки и платежа можно передать через официальный канал поддержки. [Отчёт о сверке](M6_TEST_REPORT.md)
+Возврат остатка 4000 KZT через TEST Dashboard подтверждён подписанным webhook и сверкой staging. Поддержка Dodo подтвердила справочный характер USD в Customer Portal, отсутствие настройки валюты отображения и фиксированное списание 5000 KZT с налогами. [Отчёт о сверке](M6_TEST_REPORT.md)
 
-Для подтверждения спора нужен сценарий со стороны Dodo для тестовой карточной подписки в KZT. В открытой документации спор для KZT-карты не описан. Опубликованные примеры через ACH и SEPA используют другие валюты, а ACH требует разового платежа. Перед закрытием этого пункта запросите в поддержке Dodo способ инициировать спор по согласованному TEST-продукту. [Тестовые сценарии Dodo](https://docs.dodopayments.com/miscellaneous/testing-process)
+Поддержка Dodo подтвердила ограничение TEST для карточного Dispute в KZT. Цикл проверен в изолированной симуляции. На staging проверка подписи включена. Для текущего этапа остаётся принять отчёт и [PR №3](https://github.com/arystanmuslim2010-creator/NUEThub/pull/3). [Тестовые сценарии Dodo](https://docs.dodopayments.com/miscellaneous/testing-process)
 
 Webhook Dodo Payments TEST настроен через официальный API. Для повторной настройки или ротации ключа используйте следующие шаги.
 
