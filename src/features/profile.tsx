@@ -5,6 +5,7 @@ import { supabase } from "../services/supabase/client";
 import type { Json } from "../services/supabase/database";
 import { transportApiError } from "../services/supabase/apiError";
 import { BillingControls } from "./BillingControls";
+import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 
 export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
   account: WorkspaceAccount;
@@ -166,7 +167,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
                 </li>
               ))}
             </ul>
-            <BillingControls refresh={onReload} />
+            {isDodoTestOrigin(window.location.origin) && <BillingControls refresh={onReload} />}
           </div>
           <div className="card stack">
             <h3>Data and progress</h3>

@@ -206,7 +206,7 @@ npm exec -- supabase db reset --no-seed
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 
-**M6 Dodo Payments TEST готов к приёмке владельцем.** NUEThub Premium стоит 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Шесть миграций и три Edge Functions применены в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Первый платёж и штатное продление подтверждены на 5000 KZT. Endpoint webhook принимает 25 типов событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Итоговый отчёт](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
+**M6 Dodo Payments TEST принят владельцем 2 декабря 2026 года.** NUEThub Premium стоит 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Шесть миграций и три Edge Functions применены в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Первый платёж и штатное продление подтверждены на 5000 KZT. Endpoint webhook принимает 25 типов событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Итоговый отчёт](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
 
 Подтверждена повторная доставка Dodo TEST после `503`. После полного возврата подписанный webhook перевёл `refund@nuet.test` на Free и сохранил записи Vocabulary. Владелец подтвердил работу Customer Portal. Поддержка Dodo подтвердила фиксированное списание 5000 KZT с налогом и справочный характер USD в портале. Карточный Dispute для KZT-подписки недоступен в Dodo TEST. Реализованный цикл Dispute покрыт изолированной симуляцией. [PR №3](https://github.com/arystanmuslim2010-creator/NUEThub/pull/3)
 
@@ -217,12 +217,12 @@ npm exec -- supabase db reset --no-seed
 | M6.3 · Webhooks | Подписанные события Dodo, сохранение в очереди, защищённый cron, отклонение неподписанного запроса, локальная идемпотентность, реальная повторная доставка Dodo после `503` | — |
 | M6.4 · Lifecycle | Выдача Premium, продления, отказ, отмена, возвраты, Free после полного возврата и сохранение истории. Dispute проверен в изоляции | Ограничение Dodo TEST зафиксировано |
 | M6.5 · Student и Admin | Платежи и доступ ученика, история под Admin и Owner, права и MFA, ручное открытие Customer Portal, разъяснение поддержки о USD | — |
-| M6.6 · Tests | Регрессия M0–M5, frontend, SQL, Deno, проверка подписи staging и CI | Приёмка владельцем |
+| M6.6 · Tests | Регрессия M0–M5, frontend, SQL, Deno, проверка подписи staging и CI | Принято 2 декабря 2026 |
 
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
 | T41 | Owner-approved provider offer/price/currency/interval, payment/cancel/refund policy, test merchant | Confirm local recurring support, verified external provider documentation/account; do not activate before authorization | Условия согласованы. Оплата и продление Dodo TEST подтверждены |
-| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Сценарии оплаты и возврата проверены через Dodo TEST, Dispute — в изолированной симуляции. Готово к приёмке |
+| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Сценарии оплаты и возврата проверены через Dodo TEST, Dispute — в изолированной симуляции. Принято владельцем |
 | T43 | Content readiness and owner audit | Authentic licensed question corpus, staff review and approved access flags; no synthetic content in prod catalog; source rights documented | Ожидает |
 | T44 | Privacy/terms/retention/support + auth production config | Owner/qualified review incl youth; validated export/delete, policy versions; verified Google/SMTP/domain/callback settings | Ожидает |
 | T45 | Full security, load and accessibility/visual QA | DB actual role/grant tests on staging, no unsafe public API/Storage/bundle keys, performance target measurement, 390/768/1440/Safari/Firefox/Chrome as supported | Ожидает |

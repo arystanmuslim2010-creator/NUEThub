@@ -5,6 +5,7 @@ import { BillingSummary } from "../src/features/BillingControls";
 import { amountMinor, checkoutInput, config, DodoProvider, hostedUrl, productId } from "../supabase/functions/_shared/dodo";
 import { eventResource } from "../supabase/functions/_shared/dodo-reconcile";
 import { testHostedUrl } from "../src/services/supabase/dodoBilling";
+import { isDodoTestOrigin } from "../src/services/supabase/dodoTestOrigin";
 
 const actor = "01f00000-0000-4000-8000-000000000001";
 const attempt = "01f00000-0000-4000-8000-000000000002";
@@ -18,6 +19,13 @@ const quote = { currency:"KZT",total_price:amountMinor,current_breakup:{total_am
   recurring_breakup:{total_amount:amountMinor},payment_method_required:true };
 
 describe("Dodo TEST provider adapter",()=>{
+  it("keeps both learner and staff TEST entry points on the approved loopback origins",()=>{
+    expect(isDodoTestOrigin(origin)).toBe(true);
+    expect(isDodoTestOrigin("http://127.0.0.1:5173")).toBe(true);
+    for (const candidate of ["https://nuethub.pages.dev", "https://preview.nuethub.pages.dev", "http://localhost:5173"]) {
+      expect(isDodoTestOrigin(candidate)).toBe(false);
+    }
+  });
   it("pins the product, country and return origin to server state",()=>{
     expect(input).toMatchObject({
       product_cart:[{product_id:productId,quantity:1}],billing_currency:"KZT",

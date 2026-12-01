@@ -5,6 +5,7 @@ import { ApiError } from "../services/supabase/apiError";
 import { rpc } from "../services/supabase/rpc";
 import { getStudent, listStudents, type StudentDetail, type SupportQuery } from "../services/supabase/studentSupport";
 import { BillingOperations, StaffBilling } from "./StaffBilling";
+import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 
 const dateTime = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
 const planLabel = (plan: StudentDetail["plan"]) => plan === "premium" ? "Premium" : "Free";
@@ -95,7 +96,7 @@ export function StaffStudents({ owner }: { owner: boolean }) {
           setPage(await listStudents(query, cursors.at(-1)));
         }} />}
     </>}
-    {owner && <BillingOperations />}
+    {owner && isDodoTestOrigin(window.location.origin) && <BillingOperations />}
   </section>;
 }
 
@@ -164,7 +165,7 @@ function StudentProfile({ owner, student, purpose, onClose, onChange }: {
         <div><dt>Words mastered</dt><dd>{progress.mastered}</dd></div>
         <div><dt>Last learning activity</dt><dd>{dateTime(progress.lastActivity)}</dd></div>
       </dl>
-      <StaffBilling target={student.id} purpose={purpose} owner={owner} />
+      {isDodoTestOrigin(window.location.origin) && <StaffBilling target={student.id} purpose={purpose} owner={owner} />}
       {owner && <>
         <h3>Manual Premium</h3>
         <form className="stack" ref={form} onSubmit={changeAccess}>
