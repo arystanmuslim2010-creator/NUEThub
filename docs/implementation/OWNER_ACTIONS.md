@@ -10,4 +10,25 @@
 
 ## M6
 
-Начало этапа требует отдельного разрешения владельца.
+Владелец подтвердил открытие Customer Portal для `billing@nuet.test` в обычном браузере. При повторной проверке откройте [Profile](http://127.0.0.1:55179/workspace/profile) и нажмите **Manage payment method**.
+
+Пароль открывается локальным окном Windows под тем же профилем, который запустил Codex.
+
+```powershell
+powershell.exe -NoProfile -File C:\NUEThub\coverage\uat-access\Show-UatPassword.ps1 -Role billing
+```
+
+Ручной Replay можно использовать для повторной приёмки. Автоматический повтор от Dodo TEST уже подтверждён. В **Test Mode → Developer → Webhooks → Logs** найдите доставленное `payment.succeeded` для `billing@nuet.test` на endpoint NUEThub-staging, откройте попытку и нажмите **Replay**. [Официальная инструкция Replay](https://docs.dodopayments.com/developer-resources/webhooks#replaying-and-recovering-messages)
+
+Возврат остатка 4000 KZT через TEST Dashboard подтверждён подписанным webhook и сверкой staging. Поддержка Dodo подтвердила справочный характер USD в Customer Portal, отсутствие настройки валюты отображения и фиксированное списание 5000 KZT с налогами. [Отчёт о сверке](M6_TEST_REPORT.md)
+
+Поддержка Dodo подтвердила ограничение TEST для карточного Dispute в KZT. Цикл проверен в изолированной симуляции. На staging проверка подписи включена. Владелец принял результаты M6 TEST и ограничение по Dispute 2 декабря 2026 года. Изменения доступны в [PR №3](https://github.com/arystanmuslim2010-creator/NUEThub/pull/3). [Тестовые сценарии Dodo](https://docs.dodopayments.com/miscellaneous/testing-process)
+
+Webhook Dodo Payments TEST настроен через официальный API. Для повторной настройки или ротации ключа используйте следующие шаги.
+
+1. В [Dodo Payments Dashboard](https://app.dodopayments.com) переключитесь в **Test Mode**. Откройте **Developer → Webhooks → Add endpoint**.
+2. Укажите `https://zugrtquwhgtmksbcmnzd.supabase.co/functions/v1/billing-dodo-webhook`. Выберите события из [списка M6](M6_BILLING_ARCHITECTURE.md#события-webhook) и сохраните endpoint.
+3. В **Overview** нового endpoint скопируйте signing secret и вставьте его только в [Edge Function Secrets проекта NUEThub-staging](https://supabase.com/dashboard/project/zugrtquwhgtmksbcmnzd/functions/secrets) под именем `DODO_PAYMENTS_WEBHOOK_KEY`. Сообщите в чате только о готовности.
+4. В TEST Products проверьте NUEThub Premium и условия цены. Для проверки checkout используйте [официальные тестовые карты](https://docs.dodopayments.com/miscellaneous/testing-process). Пароль и ключ подписи должны оставаться в защищённом хранилище.
+
+Live activation требует отдельного разрешения и сверки [чек-листа](M6_LIVE_ACTIVATION_RUNBOOK.md).

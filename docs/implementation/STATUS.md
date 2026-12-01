@@ -1,6 +1,6 @@
 # Implementation Status · NUEThub v1.0
 
-29 ноября 2026 · M0–M5 приняты. T07 закрыт после проверки восстановления пароля и связывания Email и Google на staging. M6 требует отдельного разрешения. [Итоговый отчёт и доказательства](FINAL_REPORT_M0_M5.md) · [Действия владельца](OWNER_ACTIONS.md)
+29 ноября 2026 · M0–M5 приняты. T07 закрыт после проверки восстановления пароля и связывания Email и Google на staging. M6 разрешён в TEST-режиме. [Итоговый отчёт и доказательства](FINAL_REPORT_M0_M5.md) · [Действия владельца](OWNER_ACTIONS.md)
 
 Порядок и архитектурные решения описаны в [аудите M0](M0_ARCHITECTURE.md). Критерии определены в [Implementation Roadmap](../backend/IMPLEMENTATION_PLAN.md) и [Acceptance Matrix](../backend/QA_ACCEPTANCE.md).
 
@@ -164,7 +164,7 @@ npm exec -- supabase db reset --no-seed
 | T39 | Dashboard/Profile integration | Resume/daily goal/recommendation/actual progress, raw target goal, plan usage, theme | Пройдено. Dashboard получает серверные счётчики и возобновляет активную сессию. Тёмная тема восстановилась в новом браузерном контексте. |
 | T40 | End-to-end student/admin journeys | Cross-device and cross-account, free vs paid, mobile dark mode, no synthetic production stats | Chromium прошёл на 1440, 768 и 390 px. Auth/API smoke на NUEThub-staging прошёл. Синтетические слова заархивированы, временные роли и грант отозваны. |
 
-**Gate M5 пройден.** Приёмка M1 закрыта. M6 ожидает отдельного разрешения владельца.
+**Gate M5 пройден.** Приёмка M1 закрыта. Работы по M6 разрешены в TEST-режиме.
 
 ### Реализация и доказательства M5
 
@@ -206,10 +206,23 @@ npm exec -- supabase db reset --no-seed
 
 ## M6 — Commercial integration, release readiness (T41–T48)
 
+**M6 Dodo Payments TEST принят владельцем 2 декабря 2026 года.** NUEThub Premium стоит 5000 KZT в календарный месяц с налогом, без пробного периода и с отменой в конце оплаченного периода. Шесть миграций и три Edge Functions применены в NUEThub-staging (`zugrtquwhgtmksbcmnzd`). Первый платёж и штатное продление подтверждены на 5000 KZT. Endpoint webhook принимает 25 типов событий. [Архитектура M6](M6_BILLING_ARCHITECTURE.md) · [Итоговый отчёт](M6_TEST_REPORT.md) · [Действия владельца](OWNER_ACTIONS.md)
+
+Подтверждена повторная доставка Dodo TEST после `503`. После полного возврата подписанный webhook перевёл `refund@nuet.test` на Free и сохранил записи Vocabulary. Владелец подтвердил работу Customer Portal. Поддержка Dodo подтвердила фиксированное списание 5000 KZT с налогом и справочный характер USD в портале. Карточный Dispute для KZT-подписки недоступен в Dodo TEST. Реализованный цикл Dispute покрыт изолированной симуляцией. [PR №3](https://github.com/arystanmuslim2010-creator/NUEThub/pull/3)
+
+| Подэтап TEST | Проверено | Осталось |
+| --- | --- | --- |
+| M6.1 · Billing architecture | Закреплённый оффер, TEST allowlist, отдельный источник Premium, RLS, шесть миграций на staging | — |
+| M6.2 · Checkout | TEST-оплата и отказ на 5000 KZT, возврат на Profile, возобновление checkout, параллельные запросы, отклонение подмены оффера и UUID. Текущая проверочная сборка обслуживается локально с NUEThub-staging | — |
+| M6.3 · Webhooks | Подписанные события Dodo, сохранение в очереди, защищённый cron, отклонение неподписанного запроса, локальная идемпотентность, реальная повторная доставка Dodo после `503` | — |
+| M6.4 · Lifecycle | Выдача Premium, продления, отказ, отмена, возвраты, Free после полного возврата и сохранение истории. Dispute проверен в изоляции | Ограничение Dodo TEST зафиксировано |
+| M6.5 · Student и Admin | Платежи и доступ ученика, история под Admin и Owner, права и MFA, ручное открытие Customer Portal, разъяснение поддержки о USD | — |
+| M6.6 · Tests | Регрессия M0–M5, frontend, SQL, Deno, проверка подписи staging и CI | Принято 2 декабря 2026 |
+
 | ID | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T41 | Owner-approved provider offer/price/currency/interval, payment/cancel/refund policy, test merchant | Confirm local recurring support, verified external provider documentation/account; do not activate before authorization | Ожидает |
-| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Ожидает |
+| T41 | Owner-approved provider offer/price/currency/interval, payment/cancel/refund policy, test merchant | Confirm local recurring support, verified external provider documentation/account; do not activate before authorization | Условия согласованы. Оплата и продление Dodo TEST подтверждены |
+| T42 | Implement approved provider adapter + sandbox signed webhooks, checkout, reconciliation | All QA billing tests including out-of-order events and idempotency; no card data; monitored failure/retry; no real charges yet | Сценарии оплаты и возврата проверены через Dodo TEST, Dispute — в изолированной симуляции. Принято владельцем |
 | T43 | Content readiness and owner audit | Authentic licensed question corpus, staff review and approved access flags; no synthetic content in prod catalog; source rights documented | Ожидает |
 | T44 | Privacy/terms/retention/support + auth production config | Owner/qualified review incl youth; validated export/delete, policy versions; verified Google/SMTP/domain/callback settings | Ожидает |
 | T45 | Full security, load and accessibility/visual QA | DB actual role/grant tests on staging, no unsafe public API/Storage/bundle keys, performance target measurement, 390/768/1440/Safari/Firefox/Chrome as supported | Ожидает |
