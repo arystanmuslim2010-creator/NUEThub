@@ -1,6 +1,6 @@
 begin;
 set local search_path = public, extensions;
-select plan(48);
+select plan(50);
 
 insert into auth.users(id,email,email_confirmed_at) values
   ('e0000000-0000-4000-8000-000000000001','practice-fixture-a@example.invalid',now()),
@@ -170,6 +170,10 @@ select is(nuet_api.resume_practice(current_setting('fixture.prac_session')::uuid
 select is(nuet_api.resume_practice(current_setting('fixture.prac_session')::uuid) #>> '{data,items,0,checked,correctOptionId}',
   'e6000000-0000-4000-8000-000000000001','prior checked answer displays corrected key');
 select is(nuet_api.bank_page(search => 'Sample check') #>> '{data,items,0,status}', 'incorrect','bank evidence reflects effective correctness');
+select is(nuet_api.bank_page(topic_ids => array['e2000000-0000-4000-8000-000000000001']::uuid[])
+  #>> '{data,items,0,status}', 'incorrect', 'fast browse applies the same correction to the item');
+select is(nuet_api.bank_facets(topic_ids => array['e2000000-0000-4000-8000-000000000001']::uuid[])
+  #>> '{data,facets,statuses,incorrect}', '1', 'fast browse applies the same correction to exact status totals');
 reset role;
 select is((select original_correct from nuet_private.question_attempts where session_id = current_setting('fixture.prac_session')::uuid),
   true,'original grade evidence remains unchanged');

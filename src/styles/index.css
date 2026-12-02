@@ -22,7 +22,7 @@
 }
 :root {
   --ink: #18241e;
-  --muted: #69736a;
+  --muted: #626d64;
   --soft: #edf0e8;
   --surface: #fff;
   --page: #f5f4ee;
@@ -307,7 +307,7 @@ html:not(.nh-marketing) {
 }
 :where(html:not(.nh-marketing)) .tag.good {
   background: #e5f6ef;
-  color: #008265;
+  color: var(--green);
 }
 :where(html:not(.nh-marketing)) .tag.bad {
   background: #fce9eb;
