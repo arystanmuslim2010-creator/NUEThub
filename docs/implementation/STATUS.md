@@ -233,3 +233,5 @@ npm exec -- supabase db reset --no-seed
 **Final GO gate:** functional QA all critical tests PASS, no Sev0/Sev1; real staging Auth/RLS/billing sandbox and restore verified; approved licensed content/terms/provider/pricing; current official format checked; no production changes until written owner approval. Public paid launch unavailable until T41/T42/T44/T46. Public free beta may be independently approved with billing disabled and appropriate privacy/auth/content/recovery verified.
 
 Доказательства, остаточные риски и порядок дальнейшей выкладки собраны в [Production Readiness Report](PRODUCTION_READINESS_REPORT.md). Действия, требующие участия владельца, перечислены в [OWNER_ACTIONS.md](OWNER_ACTIONS.md).
+
+**Кандидат Performance & Production Hardening.** Локальные цели при 50 клиентах и 10 000 вопросах пройдены. p95 347 мс для каталога и 223 мс для записи профиля. CSP для Pages, контраст в workspace, диагностика 10–200 клиентов, алерт и повторное восстановление проверяются как состав отдельного PR. Целевая production-инфраструктура, внешняя доставка и лицензированный каталог остаются открытыми. [Измерения и результаты кандидата](PERFORMANCE_HARDENING.md)

@@ -1,6 +1,6 @@
 begin;
 set local search_path = public, extensions;
-select plan(7);
+select plan(13);
 
 insert into auth.users(id,email,email_confirmed_at)
 values ('f0000000-0000-4000-8000-000000000001','bank-load-fixture@example.invalid',now());
@@ -54,6 +54,30 @@ select is(nuet_api.bank_facets(topic_ids => array['f2000000-0000-4000-8000-00000
   search => 'samplevisible') #>> '{data,total}','5000','search counts accessible matches');
 select is(nuet_api.bank_facets(topic_ids => array['f2000000-0000-4000-8000-000000000001']::uuid[],
   search => 'samplehidden') #>> '{data,total}','0','search does not expose protected text or counts');
+select is(current_setting('fixture.load_page')::jsonb #> '{facets,statuses}',
+  '{"unseen":10000}'::jsonb,'counts include unseen across the full matching catalogue');
+reset role;
+select ok(not has_table_privilege('authenticated','nuet_private.bank_catalog_counts','select'),
+  'aggregate table is not directly accessible');
+
+update nuet_private.questions set status = 'archived'
+where id = current_setting('fixture.load_1')::uuid;
+set local role authenticated;
+select is(nuet_api.bank_page(topic_ids => array['f2000000-0000-4000-8000-000000000001']::uuid[],
+  difficulty => 'hard') #>> '{data,total}', '4999', 'archive removes the question from the exact totals');
+reset role;
+update nuet_private.questions set status = 'published'
+where id = current_setting('fixture.load_1')::uuid;
+set local role authenticated;
+select is(nuet_api.bank_page(topic_ids => array['f2000000-0000-4000-8000-000000000001']::uuid[],
+  difficulty => 'hard') #>> '{data,total}', '5000', 'restoring the question restores the exact total');
+reset role;
+update nuet_private.topics set status = 'archived' where id = 'f2000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(nuet_api.bank_page(topic_ids => array['f2000000-0000-4000-8000-000000000001']::uuid[]) #>> '{data,total}',
+  '0', 'live taxonomy state governs totals');
+select is(nuet_api.bank_page(topic_ids => array['f2000000-0000-4000-8000-000000000001']::uuid[]) #> '{data,facets,statuses}',
+  '{}'::jsonb, 'empty results have empty status facets');
 reset role;
 select * from finish();
 rollback;

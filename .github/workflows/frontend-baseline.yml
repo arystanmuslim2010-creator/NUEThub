@@ -45,6 +45,11 @@ jobs:
           npm exec --yes --package=deno@2.9.6 -- deno check --no-lock --node-modules-dir=none supabase/functions/billing-dodo/index.ts supabase/functions/billing-dodo-webhook/index.ts supabase/functions/billing-dodo-reconcile/index.ts
           npm exec --yes --package=deno@2.9.6 -- deno test --no-lock --node-modules-dir=none supabase/functions/_shared/dodo-signature_test.ts supabase/functions/_shared/dodo-provider_test.ts supabase/functions/_shared/dodo-dispute_test.ts
       - run: npm run build
+      - name: Verify Pages security headers
+        run: |
+          grep -F "script-src 'self';" dist/_headers
+          grep -F "object-src 'none'; base-uri 'none'; frame-ancestors 'none';" dist/_headers
+          grep -F 'X-Content-Type-Options: nosniff' dist/_headers
       - name: Check production bundle for private material
         shell: bash
         run: |

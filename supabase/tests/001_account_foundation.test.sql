@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to nuet_rpc_owner;
 set local search_path = public, extensions;
-select plan(33);
+select plan(34);
 
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
 values
@@ -43,6 +43,8 @@ select is(nuet_api.update_profile('{"dark_theme":true,"display_name":" Learner A
   '2', 'retry with identical logical payload does not increment the revision');
 select is(nuet_api.update_profile('{"display_name":"Overwritten"}', 1, '31000000-0000-4000-8000-000000000011') #>> '{error,code}',
   'IDEMPOTENCY_CONFLICT', 'request id cannot authorize a changed payload');
+select is(nuet_api.update_profile('{"timezone":"Mars/Olympus"}', 2, '31000000-0000-4000-8000-000000000013') #>> '{error,code}',
+  'VALIDATION_ERROR','changed time zone is still checked against the server registry');
 select is(nuet_api.update_profile('{"daily_goal":24}', 1, '31000000-0000-4000-8000-000000000012') #>> '{error,code}',
   'REVISION_CONFLICT', 'stale clients cannot overwrite a newer profile');
 select is(nuet_api.set_adaptive(true, '31000000-0000-4000-8000-000000000013', 1) #>> '{data,settings,adaptive_enabled}',
