@@ -1,6 +1,6 @@
 # Beta Deployment · NUEThub
 
-Cloudflare Pages публикует интерфейс из GitHub `main`. Бэкенд beta использует существующий отдельный проект `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`). Доступ к учебным данным ограничен Supabase Auth и RLS. TEST-биллинг в этом окружении выключен. M6 требует отдельного разрешения.
+Cloudflare Pages публикует интерфейс из GitHub `main`. Бэкенд beta использует существующий отдельный проект `NUEThub-staging` (`zugrtquwhgtmksbcmnzd`). Доступ к учебным данным ограничен Supabase Auth и RLS. Публичная Beta закрывает TEST-биллинг. Последнее утверждённое обновление описано в [чеклисте Beta Hardening](BETA_HARDENING_CHECKLIST.md).
 
 ## GitHub и Cloudflare Pages
 
