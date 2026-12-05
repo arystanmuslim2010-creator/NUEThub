@@ -1,15 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { header, icon } from "../components/ui";
 import { BrandImage } from "../components/BrandImage";
-import type { WorkspaceAccount } from "../services/supabase/account";
+import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
+import { supabase } from "../services/supabase/client";
+import { transportApiError } from "../services/supabase/apiError";
 import { ProfilePage } from "../features/profile";
-import { AdminSecurity } from "../features/AdminSecurity";
 import type { PracticeEntry } from "../features/PathWorkspace";
 import type { VocabularyPracticeState } from "../services/supabase/vocabulary";
 import { adminHref, adminSections, currentAddress, navigateWorkspace, studentHref, studentSections,
   type StudentDestination, type WorkspaceRoute } from "./workspaceRoutes";
 
 const BankWorkspace = lazy(async () => ({ default: (await import("../features/BankWorkspace")).BankWorkspace }));
+const AdminStudio = lazy(async () => ({ default: (await import("../features/AdminStudio")).AdminStudio }));
+const AdminSettings = lazy(async () => ({ default: (await import("../features/AdminSettings")).AdminSettings }));
+const AdminArchive = lazy(async () => ({ default: (await import("../features/AdminArchive")).AdminArchive }));
 const StaffBankWorkspace = lazy(async () => ({ default: (await import("../features/StaffBankWorkspace")).StaffBankWorkspace }));
 const PathWorkspace = lazy(async () => ({ default: (await import("../features/PathWorkspace")).PathWorkspace }));
 const StaffPathWorkspace = lazy(async () => ({ default: (await import("../features/StaffPathWorkspace")).StaffPathWorkspace }));
@@ -22,14 +26,6 @@ const StaffVocabulary = lazy(async () => ({ default: (await import("../features/
 const StaffStudents = lazy(async () => ({ default: (await import("../features/StaffStudents")).StaffStudents }));
 const navIcons = { dashboard: "chart", overview: "chart", path: "target", bank: "book", mocks: "clock",
   analytics: "chart", vocab: "vocab", profile: "settings", students: "brain", archive: "bookmark", settings: "settings" };
-
-export function WorkspaceBrand({ onClick }: { onClick: () => void }) {
-  return (
-    <button className="brand" type="button" onClick={onClick}>
-      <BrandImage />
-    </button>
-  );
-}
 
 export function App({ account, route, address, onSignOut, onAccount, onReload, error }: {
   account: WorkspaceAccount;
@@ -46,6 +42,12 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
   const [expanded, setExpanded] = useState(false);
   const [vocabularyFilters, setVocabularyFilters] = useState<VocabularyPracticeState[] | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [appearanceError, setAppearanceError] = useState("");
+  const [changingTheme, setChangingTheme] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const lastStudentAddress = useRef(studentHref({ page: "dashboard" }));
+  const themeRequest = useRef<{ revision: number; id: string }>(null);
+  const themePending = useRef(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const location = useMemo(() => ({ address }), [address]);
   const activeLocation = useRef(location);
@@ -54,6 +56,8 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
   const active = route.area === "admin" ? route.tab : route.area === "student" ? route.page : undefined;
   const routes = admin ? adminSections : studentSections;
   const label = routes.find(([id]) => id === active)?.[2] ?? "Workspace";
+  const selectedDraft = route.area === "admin" ? route.draft : undefined;
+  const selectedPath = route.area === "admin" ? route.pathId : undefined;
   const destination = route.area === "student" ? route : null;
   const practiceEntry = useMemo<PracticeEntry>(() => destination?.id ? { sessionId: destination.id }
     : launch?.address === address ? launch.practice ?? null : null, [destination?.id, launch, address]);
@@ -67,6 +71,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
 
   useEffect(() => {
     activeLocation.current = location;
+    if (route.area === "student") lastStudentAddress.current = address;
     if (drawer.current?.open) drawer.current.close();
     window.scrollTo(0, 0);
     setLaunch((current) => current?.address === address ? current : null);
@@ -74,7 +79,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
   }, [location, address]);
 
   useEffect(() => {
-    const desktop = window.matchMedia?.("(min-width: 901px)");
+    const desktop = window.matchMedia?.("(min-width: 721px)");
     if (!desktop) return;
     function onResize() { if (desktop.matches && drawer.current?.open) drawer.current.close(); }
     desktop.addEventListener("change", onResize);
@@ -85,6 +90,28 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
     const target = studentHref(next);
     setLaunch(next.quick ? { address: target, quick: true } : null);
     navigateWorkspace(target);
+  }
+
+  async function changeTheme() {
+    if (!supabase || themePending.current) return;
+    themePending.current = true;
+    setChangingTheme(true);
+    setAppearanceError("");
+    const revision = account.profile.revision;
+    if (themeRequest.current?.revision !== revision) themeRequest.current = { revision, id: crypto.randomUUID() };
+    try {
+      const response = await supabase.rpc("update_profile", {
+        patch: { dark_theme: !account.profile.dark_theme }, expected_revision: revision, request_id: themeRequest.current.id,
+      });
+      if (response.error) throw transportApiError(response.status);
+      onAccount(readAccount(response.data, account.id));
+      themeRequest.current = null;
+    } catch (cause) {
+      setAppearanceError(cause instanceof Error ? cause.message : "Appearance could not be saved.");
+    } finally {
+      themePending.current = false;
+      setChangingTheme(false);
+    }
   }
 
   function sessionOpened(id: string) {
@@ -127,10 +154,17 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
         document.getElementById("app")?.focus();
       }}>Skip to content</a>
       <aside className="workspace-rail">
+        <button className="brand rail-brand" type="button" onClick={() =>
+          admin ? navigateWorkspace(adminHref("overview")) : navigate({ page: "dashboard" })}>
+          <BrandImage compact={!expanded} />
+        </button>
         <button type="button" className="rail-toggle" aria-expanded={expanded} aria-controls="desktop-navigation"
           aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
           onClick={() => setExpanded(!expanded)}>{icon(expanded ? "back" : "arrow", 19)}</button>
         {navigation("desktop-navigation")}
+        <button className="account rail-profile" type="button" onClick={() => navigate({ page: "profile" })} aria-label="Profile">
+          {initials || icon("settings")}
+        </button>
       </aside>
       <dialog className="workspace-drawer" aria-label="Workspace navigation" id="mobile-navigation"
         ref={drawer} onClose={() => setDrawerOpen(false)}
@@ -146,12 +180,14 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
         <div className="wrap top-inner">
           <button className="btn outline mobile-menu" type="button" aria-expanded={drawerOpen}
             aria-controls="mobile-navigation" onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>Menu</button>
-          <WorkspaceBrand onClick={() => navigate({ page: "dashboard" })} />
+          <span className="workspace-context">{label}</span>
           <div className="top-tools">
             {staff && <button className="btn smallbtn" id="workspace"
-              onClick={() => admin ? navigate({ page: "dashboard" }) : navigateWorkspace(adminHref("overview"))}>
+              onClick={() => navigateWorkspace(admin ? lastStudentAddress.current : adminHref("overview"))}>
               {admin ? "Student" : "Admin"}
             </button>}
+            <button className="appearance-button" type="button" aria-label="Dark mode"
+              aria-pressed={account.profile.dark_theme} disabled={changingTheme || profileBusy} onClick={() => void changeTheme()}>{icon("sun", 18)}</button>
             <button className="account" onClick={() => navigate({ page: "profile" })} aria-label="Profile">
               {initials || "N."}
             </button>
@@ -166,7 +202,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
             <button className="btn outline" onClick={() => navigate({ page: "dashboard" })}>Go to Dashboard</button>
           </div>
         ) : active === "profile" && !admin ? (
-          <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} />
+          <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} onDirtyChange={setProfileBusy} />
         ) : active === "bank" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}>
             <BankWorkspace key={address} entry={practiceEntry} initialTopic={destination?.topic}
@@ -199,45 +235,39 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
         ) : (
           <div className="wrap">
             {header(admin ? "Administration" : "Preparation workspace", admin && active === "overview" ? "Content Studio" : label, "")}
-            {admin && active === "overview" ? <>
-              <div className="studio-intro card stack">
-                <div>
-                  <h2>Prepare content for publication</h2>
-                  <p className="muted">Open a collection to review current drafts, versions and published material.</p>
-                </div>
-                <div className="studio-links">
-                  {adminSections.filter(([id]) => id !== "overview" && (publisher || (id !== "students" && id !== "settings")))
-                    .map(([id, , text]) => <a key={id} className="btn outline" href={adminHref(id)} onClick={(event) => {
-                      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      navigateWorkspace(adminHref(id));
-                    }}>{icon(navIcons[id], 18)}{text}</a>)}
-                </div>
-              </div>
-              {publisher && <div className="section stack">
-                <h2>Learner reports</h2>
-                <Suspense fallback={<p role="status">Loading reports…</p>}>
-                  <StaffBankWorkspace publisher reportsOnly />
+            {admin && active === "overview" ? <Suspense fallback={<p role="status">Loading Content Studio…</p>}>
+              <AdminStudio publisher={publisher} reports={<Suspense fallback={<p role="status">Loading reports…</p>}>
+                <StaffBankWorkspace publisher reportsOnly />
+              </Suspense>} />
+            </Suspense> : admin && active === "settings" && publisher
+              ? <Suspense fallback={<p role="status">Loading settings…</p>}>
+                  <AdminSettings owner={account.roles.includes("owner")} />
                 </Suspense>
-              </div>}
-            </> : admin && active === "settings" && publisher
-              ? <AdminSecurity />
               : admin && active === "students" && publisher
                 ? <Suspense fallback={<p role="status">Loading Students…</p>}><StaffStudents owner={account.roles.includes("owner")} /></Suspense>
-              : admin && (active === "bank" || active === "archive")
+              : admin && active === "archive"
+                ? <Suspense fallback={<p role="status">Loading archive…</p>}><AdminArchive publisher={publisher} /></Suspense>
+              : admin && active === "bank"
                 ? <Suspense fallback={<p role="status">Loading questions…</p>}>
-                    <StaffBankWorkspace key={active} archive={active === "archive"} publisher={publisher} />
+                    <StaffBankWorkspace key={address} publisher={publisher} initialDraft={selectedDraft} />
                   </Suspense>
                 : admin && active === "path" ? (
-                  <Suspense fallback={<p role="status">Loading stages…</p>}><StaffPathWorkspace publisher={publisher} /></Suspense>
+                  <Suspense fallback={<p role="status">Loading stages…</p>}>
+                    <StaffPathWorkspace key={address} publisher={publisher} initialDraft={selectedDraft} initialPath={selectedPath} />
+                  </Suspense>
                 ) : admin && active === "mocks" ? (
-                  <Suspense fallback={<p role="status">Loading mock papers…</p>}><StaffMockWorkspace publisher={publisher} /></Suspense>
+                  <Suspense fallback={<p role="status">Loading mock papers…</p>}>
+                    <StaffMockWorkspace key={address} publisher={publisher} initialDraft={selectedDraft} />
+                  </Suspense>
                 ) : admin && active === "vocab" ? (
-                  <Suspense fallback={<p role="status">Loading words…</p>}><StaffVocabulary publisher={publisher} /></Suspense>
+                  <Suspense fallback={<p role="status">Loading words…</p>}>
+                    <StaffVocabulary key={address} publisher={publisher} initialDraft={selectedDraft} />
+                  </Suspense>
                 ) : <section className="card"><p role="status">This section is not available yet.</p></section>}
           </div>
         )}
         {error && <p className="wrap" role="alert">{error}</p>}
+        {appearanceError && <p className="wrap" role="alert">{appearanceError}</p>}
       </main>
       <footer className="footer">
         <div className="wrap row between">

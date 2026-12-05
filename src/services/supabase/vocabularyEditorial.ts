@@ -45,8 +45,8 @@ export async function listEditorialWords(after_id?: string, signal?: AbortSignal
   }) };
 }
 
-export async function getEditorialWord(word_id: string) {
-  const data = fields(await rpc("admin_get_word_draft", { word_id }));
+export async function getEditorialWord(word_id: string, signal?: AbortSignal) {
+  const data = fields(await rpc("admin_get_word_draft", { word_id }, signal));
   return { id: String(data.id), revision: Number(data.revision), draft: fields(data.draft) };
 }
 export function previewWord(draft: Record<string, Json>) {

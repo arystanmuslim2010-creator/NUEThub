@@ -295,6 +295,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
               "Your question disclosure limit has been reached today." : "This question requires Premium.");
           } else start({ mode: "bank", ordered_question_ids: [id] });
         }}
+          onSelection={(ids) => start({ mode: "bank", ordered_question_ids: ids })}
           onGenerate={() => setDialog({ kind: "generate" })} busy={busy || loading}
           empty={loading ? "Loading questions…" : error && !data ? "Questions are temporarily unavailable." : undefined}
           intro={<>{actionStatus}{activeId && <div className="notice row between wraprow">

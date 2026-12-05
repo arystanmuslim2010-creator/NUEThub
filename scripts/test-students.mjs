@@ -6,7 +6,7 @@ import { stagingQa } from "./staging-qa.mjs";
 const staging = process.argv[2] === "--staging";
 const qa = staging ? await stagingQa() : await localQa();
 const create = staging ? qa.account : qa.makeAccount;
-const app = staging ? "http://127.0.0.1:55173" : "http://127.0.0.1:55174";
+const app = staging ? "http://127.0.0.1:55173" : process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55174";
 const out = "coverage/t13-students";
 const browser = await browserQa();
 const request = () => ({ request_id: crypto.randomUUID() });
@@ -23,6 +23,7 @@ async function enroll(fixture) {
 
 async function authenticate(workspace, secret) {
   await workspace.go("Settings");
+  await workspace.button("Security").click();
   await workspace.button("Set up or verify authenticator").click();
   await workspace.page.getByLabel("Authenticator code").fill(otp(secret));
   await workspace.button("Verify").click();

@@ -104,7 +104,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
 
   return (
     <div className="wrap auth-layout">
-      <section className="card stack auth-panel" aria-labelledby="auth-title">
+      <section className="stack auth-panel" aria-labelledby="auth-title">
         <h1 id="auth-title">{headings[action]}</h1>
         {action === "login" && <p className="muted">Your NUET preparation workspace</p>}
         {!supabase ? <p role="status">Sign-in is temporarily unavailable.</p> : (

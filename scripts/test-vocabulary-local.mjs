@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browserQa, localQa, otp, rpcData, workspacePage } from "./local-qa.mjs";
 
-const app = "http://127.0.0.1:55177";
+const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55177";
 const output = "coverage/m5";
 const { makeAccount, sql } = await localQa();
 const [admin, free, premium] = await Promise.all([makeAccount("admin"), makeAccount(), makeAccount()]);
@@ -44,6 +44,7 @@ try {
   const staff = await workspacePage(browser,app,admin,1440,1000);
   await staff.button("Admin").click();
   await staff.go("Settings");
+  await staff.button("Security").click();
   await staff.button("Set up or verify authenticator").click();
   await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await staff.button("Verify").click();
@@ -81,7 +82,7 @@ try {
 
   const desktop=await workspacePage(browser,app,free,1440,1000);
   await desktop.page.getByRole("heading",{name:"Dashboard"}).waitFor();
-  await desktop.page.getByRole("heading",{name:"Today’s practice"}).waitFor();
+  await desktop.page.getByRole("heading",{name:"Next actions"}).waitFor();
   await desktop.snapshot(output+"/1440-dashboard.png");
   await desktop.go("Vocabulary");
   await desktop.page.getByText(freeTerm,{exact:true}).waitFor();
@@ -112,7 +113,7 @@ try {
 
   const mobile=await workspacePage(browser,app,free,390,844);
   await mobile.go("Profile");
-  await mobile.page.getByRole("switch",{name:"Dark mode"}).click();
+  await mobile.page.getByRole("button",{name:"Dark",exact:true}).click();
   await mobile.page.locator("html.dark").waitFor();
   await mobile.go("Dashboard");
   await mobile.button("Resume vocabulary").click();

@@ -1,5 +1,24 @@
 # Проверка редизайна NUEThub
 
+## Recovery · текущая ветка PR №5
+
+| Проверка | Результат |
+| --- | --- |
+| `npm run typecheck`, `npm test`, `npm run build` | PASS. 64 теста. Тесты старого landing заменены тестами V2. |
+| Чистый Docker Supabase PostgreSQL 17 на `127.0.0.1:55622`, `npx supabase --workdir coverage/recovery-final-db test db` | PASS. 514 утверждений в 15 файлах, включая права Studio, Archive, Access Policy и редакторского журнала. Первое чтение Bank с 10 000 строк — 97,2 мс в этом локальном прогоне. |
+| Chromium 149, Firefox 151, WebKit 26.5 | PASS для public landing/Auth и браузерной фикстуры оболочки на 320/390/768/1440/1920. Проверены CSP, смена темы, keyboard drawer и focus return. Chromium подтвердил живой WebGL2 и Pause/Resume. |
+| axe-core, Chromium, 390 px | Нет нарушений в автоматических проверках public landing, Auth, Student и Admin fixture в обеих темах. Результат относится к этим сценариям. Ручной скринридер и полные populated states открыты. |
+| Реальный локальный Supabase и Chrome 158, routing | PASS. Семь Student и восемь Admin маршрутов, переходы из landing, reload, back, role switch и недоступные страницы. |
+| Реальный локальный Supabase и Chrome 158, содержание | PASS для Bank create/import/publish/recent MFA, серверного сохранения, cross-tab idempotency, reload и результата. PASS для full mock с импортом 60, дедлайна, межсекционного потока и replay. |
+| Реальный локальный Supabase и Chrome 158, Students | PASS. Поиск, фильтры, причины доступа, admin profile, временный manual grant/revoke, сохранение прогресса. |
+| Реальный чистый Supabase и Chrome 158, Practice Path | PASS. Fixed threshold, failed attempt/retry, однократный зачёт при конкурирующем завершении, Adaptive и его shared quota, точный resume на мобильном. |
+| Локальные Auth и Mailpit, `scripts/test-auth-local.mjs` | PASS. Подтверждение email и PKCE, recovery, отзыв сессии, недавний MFA для временного доступа и конкурентные операции профиля/квоты. |
+| Visual matrix | 60 пар с действующим локальным приложением и синтетическими аккаунтами. CAPTCHA/PII/секреты в артефакты не включались. Визуальный критерий Master остаётся открытым. |
+
+Результаты предыдущего редизайна ниже сохранены как исторический baseline. Актуальная визуальная матрица описана отдельно. [RECOVERY_VISUAL_REPORT.md](RECOVERY_VISUAL_REPORT.md)
+
+## Исторический R0–R6
+
 Исходная сборка `04c0e47`. Ветка перенесена на `3508292` после обновления `origin/main`. Между этими ревизиями менялась документация Beta, код базовой сборки совпадает.
 
 ## Команды и окружение

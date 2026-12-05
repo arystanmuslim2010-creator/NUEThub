@@ -289,9 +289,10 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
     {!online && <p role="status">You’re offline. Connect to start or resume a session.</p>}
     {loading && <p role="status">Loading Vocabulary…</p>}
     {!loading && !summary && btn("Retry", () => { setError(""); setReload((value) => value + 1); }, "outline")}
-    <div className="main-split">
-      <div className="card stack daily-deck">
-        <h2>Daily deck</h2>
+    <section className="vocab-deck-feature">
+      <div className="stack daily-deck">
+        <h2>Build your <span>vocabulary.</span></h2>
+        <p className="muted">Learn the meaning, then put it into context.</p>
         {summary?.active ? <>
           <p className="muted">Continue your saved session.</p>
           {btn("Resume session", () => execute("resume:" + summary.active, () => resumeVocabulary(summary.active)),
@@ -348,15 +349,18 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
         {outOfQuota && !summary?.active && <p className="small muted">Daily session used. {rule.resetAt ?
           "Resets " + new Date(rule.resetAt).toLocaleString() : ""}</p>}
       </div>
-      <div className="card">
-        <div className="row between"><h3>Vocabulary progress</h3>{summary && tag(summary.mastered + " mastered", "good")}</div>
+      <div className="vocab-deck-art" aria-hidden="true"><div><i>◆</i><strong>Vocabulary</strong></div></div>
+    </section>
+    <section className="vocab-figures" aria-labelledby="vocab-progress">
+      <div>
+        <h2 id="vocab-progress">Vocabulary progress</h2>
         <div className="metric">{summary ? summary.learned : "—"} <small>/ {summary ? summary.available : "—"} known or learned</small></div>
         {summary && bar(percent(summary.learned, summary.available), true)}
-        <div className="line" />
-        <div className="row between"><span className="muted">New words</span><b>{summary?.newWords ?? "—"}</b></div>
-        <div className="row between" style={{ marginTop: 10 }}><span className="muted">Needs review</span><b>{summary?.due ?? "—"}</b></div>
       </div>
-    </div>
+      <div><span className="muted">New words</span><b>{summary?.newWords ?? "—"}</b></div>
+      <div><span className="muted">Needs review</span><b>{summary?.due ?? "—"}</b></div>
+      <div><span className="muted">Mastered</span><b>{summary?.mastered ?? "—"}</b></div>
+    </section>
     <section className="section">
       <div className="sectionhead"><h2>Word library</h2></div>
       <div className="card tablewrap">

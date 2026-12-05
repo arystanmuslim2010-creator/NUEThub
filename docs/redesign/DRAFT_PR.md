@@ -1,4 +1,10 @@
-# NUEThub · редизайн Antique Gold (R0–R6)
+# NUEThub · Recovery PR №5 (RR0–RR6)
+
+**PARTIAL.** Текущий Recovery Master заменяет первоначальные критерии. В ветке находятся V2 landing с оригинальным Bayer-шейдером, Quiet field B, компактная оболочка, учебные экраны на существующем Supabase и реальные данные Content Studio. Добавлены чтение истории каталога и активной версии доступа. Остаются незакрытые visual parity, CMS и ручные проверки.
+
+[Статус Recovery](RECOVERY_STATUS.md) · [Матрица](RECOVERY_SCREEN_MATRIX.md) · [QA](QA_REPORT.md) · [Визуальные материалы](RECOVERY_VISUAL_REPORT.md) · [Локальный запуск](OWNER_ACTIONS.md)
+
+## Историческое описание R0–R6
 
 Head `codex/redesign-r0-r6`, base `main`. Состояние Draft.
 

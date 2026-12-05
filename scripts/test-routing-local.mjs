@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browserQa, localQa, workspacePage } from "./local-qa.mjs";
 
-const app = "http://127.0.0.1:55174";
+const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55174";
 const students = [
   ["dashboard", "Dashboard", "Dashboard"],
   ["practice-path", "Practice Path"],
@@ -90,7 +90,7 @@ try {
   const deepLink = await workspacePage(browser, app, student, 390, 844, "/workspace/analytics");
   await expectSection(deepLink, "Analytics");
   await deepLink.page.goto(app + "/");
-  await deepLink.page.getByRole("button", { name: "Open the workspace", exact: true }).click();
+  await deepLink.page.locator(".hero-copy").getByRole("button", { name: "Start preparing", exact: true }).click();
   await expectSection(deepLink, "Dashboard");
   await deepLink.page.goBack();
   await deepLink.page.locator(".nh-landing").waitFor();

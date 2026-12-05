@@ -22,7 +22,7 @@ type Section = EditorialMock["sections"][number];
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const sectionTitles = { math: "Mathematics",ctps: "Critical Thinking & Problem Solving" };
 
-export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
+export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boolean; initialDraft?: string }) {
   const [catalog,setCatalog] = useState<Awaited<ReturnType<typeof listEditorialMocks>>>(null);
   const [formats,setFormats] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>["formats"]>([]);
   const [paper,setPaper] = useState<EditorialMock>(null);
@@ -42,6 +42,7 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
   const [notice,setNotice] = useState("");
   const lock = useRef(false);
   const savedRequest = useRef<{ key: string; id: string }>(null);
+  const openedInitialDraft = useRef(false);
   const scope = useMemo<QuestionScope>(() => ({ owner_kind: "mock",mock_paper_id: paper?.id,mock_section_code: selectedSection }),
     [paper?.id,selectedSection]);
 
@@ -104,6 +105,11 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
       show(pane);
     });
   }
+  useEffect(() => {
+    if (!catalog || !initialDraft || openedInitialDraft.current) return;
+    openedInitialDraft.current = true;
+    loadPaper(initialDraft, "edit");
+  }, [catalog, initialDraft]);
   const status = <>{error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {mfa && <RecentMfa onVerified={() => { setMfa(false);setError("");setNotice("Verification complete. Repeat the requested action."); }} />}</>;
   const unavailable = loading || busy;

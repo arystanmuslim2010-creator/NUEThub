@@ -58,6 +58,16 @@ export function PathWorkspace({ onPractice, initialSubject, onSubject }: {
   }
 
   const stages = path?.stages ?? [];
+  const points = stages.map((_, index) => ({
+    x: [18, 43, 22, 43][index % 4],
+    y: stages.length === 1 ? 50 : 12 + 76 * index / (stages.length - 1),
+  }));
+  const routeLine = points.map(({ x, y }, index) => {
+    if (!index) return `M${x},${y}`;
+    const previous = points[index - 1];
+    const middle = (previous.y + y) / 2;
+    return `C${previous.x},${middle} ${x},${middle} ${x},${y}`;
+  }).join(" ");
   const selected = stages.find((stage) => stage.id === stageId)
     ?? stages.find((stage) => !stage.completed && !stage.reason) ?? stages[0];
   const complete = stages.filter((stage) => stage.completed).length;
@@ -79,8 +89,8 @@ export function PathWorkspace({ onPractice, initialSubject, onSubject }: {
         "outline smallbtn")}</p>}
       {active && <div className="section notice row between wraprow"><span>You have a practice session in progress.</span>
         {btn("Resume practice", () => onPractice({ sessionId: active }), "outline smallbtn")}</div>}
-      <div className="section main-split route-map" aria-busy={busy || (!path && !error)}>
-        <div className="card route-map-sheet">
+      <div className="section path-map-layout" aria-busy={busy || (!path && !error)}>
+        <div className="route-map-sheet">
           <div className="row between">
             <div>
               <h2 style={{ margin: "9px 0" }}>{path?.adaptive ? "Recommended for you" : "Your structured path"}</h2>
@@ -104,9 +114,13 @@ export function PathWorkspace({ onPractice, initialSubject, onSubject }: {
           </p>}
           {!path ? !error && <p role="status">Loading practice path…</p> :
             stages.length === 0 ? <p className="empty">No published stages.</p> :
-              <ol className="route-map-stages" aria-label="Fixed milestones">
+              <ol className="route-map-stages" aria-label="Fixed milestones" style={{ minHeight: Math.max(395, stages.length * 72) }}>
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <path d={routeLine} vectorEffect="non-scaling-stroke" />
+                </svg>
                 {stages.map((stage, index) => <li key={stage.id}>
                   <button type="button" className="route-map-stage" aria-pressed={stage.id === selected?.id}
+                    style={{ left: points[index].x + "%", top: points[index].y + "%" }}
                     onClick={() => setStageId(stage.id)}>
                     <span className={"stage-icon " + (stage.completed ? "done" : stage.reason ? "" : "ready")}>
                       {stage.completed ? icon("check", 20) : stage.reason ? icon("lock", 16) : index + 1}
@@ -118,10 +132,13 @@ export function PathWorkspace({ onPractice, initialSubject, onSubject }: {
               </ol>}
         </div>
         <div className="stack">
-          {selected && <section className="card stack" aria-label="Selected milestone">
+          {selected && <section className="stage-inspector stack" aria-label="Selected milestone">
             <h2>{selected.title}</h2>
             {selected.description && <p className="muted">{selected.description}</p>}
-            <p className="num">{selected.count} questions · {(selected.threshold / 100).toLocaleString()}% to pass</p>
+            <dl className="stage-metrics num">
+              <div><dt>Passing score</dt><dd>{(selected.threshold / 100).toLocaleString()}%</dd></div>
+              <div><dt>Questions</dt><dd>{selected.count}</dd></div>
+            </dl>
             {selected.reason && <p className="muted">{lockLabels[selected.reason] ?? "Locked"}</p>}
             <div className="row wraprow">
               {selected.evidence && btn("Review", () => onPractice({ sessionId: selected.evidence }), "outline")}

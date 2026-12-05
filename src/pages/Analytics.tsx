@@ -54,6 +54,11 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
       correct: days.reduce((sum, day) => sum + (day.firstCorrect ?? 0), 0) };
   });
   const maximum = Math.max(1, ...chart.map((point) => point.n));
+  const accuracyTrend = chart.map((point) => ratio(point.correct, point.evidence));
+  const x = (index: number) => 45 + 620 * (index + .5) / chart.length;
+  const y = (score: number) => 151 - score * 1.35;
+  const trendPath = accuracyTrend.map((score, index) => score === null ? "" :
+    (index > 0 && accuracyTrend[index - 1] !== null ? "L" : "M") + x(index) + " " + y(score)).join(" ");
   const formatDay = (date: string, options: Intl.DateTimeFormatOptions) =>
     new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...options });
 
@@ -80,18 +85,25 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
       </select></label>
     </div>}
     {data && <>
-      <div className="grid4">
-        {metric("First-attempt accuracy", data.firstAccuracy === null ? "—" : data.firstAccuracy + "%", data.firstCount + " first attempts")}
-        {metric("Unique questions", data.unique, data.total + " checked attempts")}
-        {metric("Average active time", data.averageSeconds === null ? "—" : data.averageSeconds + "s", "Recorded active time per first check")}
-        {metric("Mock exams", data.mocks.count, "Completed simulations · all time")}
-      </div>
-      <div className="section main-split">
-        <div className="stack">
+      <div className="section main-split accuracy-lead">
           <section className="card accuracy-chart">
             <h2>First-attempt accuracy</h2>
+            <div className="accuracy-value">{data.firstAccuracy === null ? "—" : data.firstAccuracy + "%"}</div>
+            <p className="small muted">{data.firstCount} first attempts</p>
             <p className="small muted">Correct answers out of first attempts, by {bucket === 1 ? "day" : "date group"}.</p>
             {!chart.some((point) => point.evidence > 0) ? <p className="empty">No first-attempt evidence in this period.</p> :
+              <div className="accuracy-trend">
+              <svg viewBox="0 0 680 170" aria-hidden="true">
+                {[0, 25, 50, 75, 100].map((score) => <g key={score}>
+                  <text x="1" y={y(score) + 4}>{score}%</text>
+                  <line x1="42" x2="676" y1={y(score)} y2={y(score)} />
+                </g>)}
+                <path d={trendPath} />
+                {accuracyTrend.map((score, index) => score === null ? null :
+                  <circle key={chart[index].date} cx={x(index)} cy={y(score)} r="4">
+                    <title>{chart[index].date} · {score}% ({chart[index].correct} / {chart[index].evidence})</title>
+                  </circle>)}
+              </svg>
               <ol className="accuracy-timeline">
                 {chart.map((point) => {
                   const score = ratio(point.correct, point.evidence);
@@ -100,25 +112,12 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
                   return <li key={point.date} aria-label={range + ": " + (score === null ? "no first attempts" :
                     point.correct + " correct of " + point.evidence + " first attempts")}>
                     <b>{score === null ? "—" : score + "%"}</b>
-                    <div className="accuracy-column" aria-hidden="true">
-                      {score !== null && <span style={{ blockSize: score + "%" }} />}
-                    </div>
                     <span>{range}</span>
                   </li>;
                 })}
-              </ol>}
+              </ol>
+              </div>}
           </section>
-          <div className="card">
-          <div className="row between"><h3>{data.days === 7 ? "Weekly activity" : "Practice activity"}</h3>{tag("Last " + data.days + " days")}</div>
-          <p className="small muted">Checked answers · {data.timezone}</p>
-          <div className="chart">
-            {chart.map((day) => <div className="baritem" key={day.date} aria-label={day.date + " to " + day.last + ": " + day.n + " checked"}>
-              <span>{day.n}</span><div style={{ height: Math.max(2, day.n / maximum * 75) + "%" }} />
-              <span>{formatDay(day.date, data.days === 7 ? { weekday: "short" } : { month: "short", day: "numeric" })}</span>
-            </div>)}
-          </div>
-          </div>
-        </div>
         <div className="card">
           <h3>By subject</h3>
           {data.subjects.map((entry) => {
@@ -131,6 +130,21 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
           })}
         </div>
       </div>
+      <div className="grid3 accuracy-figures">
+        {metric("Unique questions", data.unique, data.total + " checked attempts")}
+        {metric("Average active time", data.averageSeconds === null ? "—" : data.averageSeconds + "s", "Recorded active time per first check")}
+        {metric("Mock exams", data.mocks.count, "Completed simulations · all time")}
+      </div>
+      <section className="section card">
+        <div className="row between"><h3>{data.days === 7 ? "Weekly activity" : "Practice activity"}</h3>{tag("Last " + data.days + " days")}</div>
+        <p className="small muted">Checked answers · {data.timezone}</p>
+        <div className="chart">
+          {chart.map((day) => <div className="baritem" key={day.date} aria-label={day.date + " to " + day.last + ": " + day.n + " checked"}>
+            <span>{day.n}</span><div style={{ height: Math.max(2, day.n / maximum * 75) + "%" }} />
+            <span>{formatDay(day.date, data.days === 7 ? { weekday: "short" } : { month: "short", day: "numeric" })}</span>
+          </div>)}
+        </div>
+      </section>
       <div className="section main-split">
         <div className="card">
           <h3>Topic performance</h3>

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { browserQa, localQa, otp, rpcData, workspacePage } from "./local-qa.mjs";
 
 const output = "coverage/m3";
-const app = "http://127.0.0.1:55175";
+const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55175";
 const { sql, makeAccount } = await localQa();
 const [staff, learner, premium] = await Promise.all([makeAccount("admin"), makeAccount(), makeAccount()]);
 const request = () => ({ request_id: crypto.randomUUID() });

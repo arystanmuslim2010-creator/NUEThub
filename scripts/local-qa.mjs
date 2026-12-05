@@ -5,7 +5,15 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 
-export const localApi = "http://127.0.0.1:55421";
+const stacks = {
+  local: { database: "nuethub-local", port: 55421 },
+  recovery: { database: "nuethub-recovery-rr", port: 55521 },
+  final: { database: "nuethub-recovery-qa-final", port: 55621 },
+};
+const stack = stacks[process.env.NUETHUB_QA_ISOLATE ?? "local"];
+assert(stack, "Choose a supported loopback QA stack");
+const dbContainer = "supabase_db_" + stack.database;
+export const localApi = "http://127.0.0.1:" + stack.port;
 const exec = promisify(execFile);
 const options = { db: { schema: "nuet_api" }, auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -35,11 +43,11 @@ export async function localQa() {
   const publicKey = process.env.NUETHUB_TEST_PUBLISHABLE_KEY;
   const workerKey = process.env.NUETHUB_TEST_SECRET_KEY;
   assert(publicKey?.startsWith("sb_publishable_") && workerKey, "Use keys from the local NUEThub stack");
-  const { stdout: port } = await exec("docker", ["--context","desktop-linux","port","supabase_db_nuethub-local","5432/tcp"]);
-  assert.match(port, /:55422\b/, "Use the isolated local database");
+  const { stdout: port } = await exec("docker", ["--context", "desktop-linux", "port", dbContainer, "5432/tcp"]);
+  assert(port.split(/\r?\n/).some((line) => line.endsWith(":" + (stack.port + 1))), "Use the isolated local database");
   const worker = createClient(localApi, workerKey, options);
   function sql(query) {
-    return exec("docker", ["--context","desktop-linux","exec","supabase_db_nuethub-local","psql","-X","-U","postgres",
+    return exec("docker", ["--context","desktop-linux","exec",dbContainer,"psql","-X","-U","postgres",
       "-d","postgres","-v","ON_ERROR_STOP=1","-Atqc",query]).then((signed) => signed.stdout.trim());
   }
   async function makeAccount(role = "student") {
@@ -71,7 +79,7 @@ export async function workspacePage(browser, app, account, width, height, entry 
   const page = await context.newPage();
   const faults = [];
   page.on("pageerror", (error) => faults.push(error.message));
-  const nav = page.locator(width > 900 ? "#desktop-navigation" : "#drawer-navigation");
+  const nav = page.locator(width > 720 ? "#desktop-navigation" : "#drawer-navigation");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.goto(app + entry);
   await page.getByLabel("Email", { exact: true }).fill(account.email);
@@ -79,7 +87,7 @@ export async function workspacePage(browser, app, account, width, height, entry 
   await button("Sign in").click();
   await page.locator(".workspace-shell").waitFor();
   async function go(name) {
-    if (width <= 900) await button("Menu").click();
+    if (width <= 720) await button("Menu").click();
     await nav.getByRole("link", { name, exact: true }).click();
   }
   async function snapshot(path) {

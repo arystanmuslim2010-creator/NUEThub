@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browserQa,localQa,otp,rpcData,workspacePage } from "./local-qa.mjs";
 
-const app="http://127.0.0.1:55176";
+const app=process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55176";
 const output="coverage/m4";
 const { makeAccount,sql }=await localQa();
 const [admin,learner,premium]=await Promise.all([makeAccount("admin"),makeAccount(),makeAccount()]);
@@ -46,6 +46,7 @@ try {
   const staff=await workspacePage(browser,app,admin,1440,1000);
   await staff.button("Admin").click();
   await staff.go("Settings");
+  await staff.button("Security").click();
   await staff.button("Set up or verify authenticator").click();
   await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await staff.button("Verify").click();
@@ -71,8 +72,10 @@ try {
 
   const desktop=await workspacePage(browser,app,learner,1440,1000);
   await desktop.go("Mock Tests");
-  await desktop.page.locator(".card").filter({has:desktop.page.getByRole("heading",{name:title,exact:true})})
+  await desktop.page.locator(".exam-feature, .exam-ledger-row")
+    .filter({has:desktop.page.getByRole("heading",{name:title,exact:true})})
     .getByRole("button",{name:"Start test",exact:true}).click();
+  await desktop.page.getByRole("dialog",{name:"Ready to begin?"}).getByRole("button",{name:"Begin test",exact:true}).click();
   await desktop.page.getByRole("heading",{name:"Mathematics",exact:true}).waitFor();
   assert.equal(await desktop.page.getByText("Thinking item 1 "+stamp).count(),0);
   assert.equal(await desktop.page.getByText("Answer details released after finalization.").count(),0);

@@ -98,8 +98,8 @@ export async function getEditorialTaxonomy(signal?: AbortSignal) {
   };
 }
 
-export async function getEditorialDraft(questionId: string, revisionId?: string) {
-  const result = contentFields(await rpc("admin_get_draft", { question_id: questionId, revision_id: revisionId }));
+export async function getEditorialDraft(questionId: string, revisionId?: string, signal?: AbortSignal) {
+  const result = contentFields(await rpc("admin_get_draft", { question_id: questionId, revision_id: revisionId }, signal));
   const raw = contentFields(result.draft);
   const draft: EditorialDraft = {
     subject_id: id(raw.subject_id), topic_id: raw.topic_id === null ? null : id(raw.topic_id),
@@ -111,7 +111,8 @@ export async function getEditorialDraft(questionId: string, revisionId?: string)
     rights_confirmed: raw.rights_confirmed === true,
     correct_option_id: id(raw.correct_option_id), source: string(raw.source), license: string(raw.license),
   };
-  return { draft, revisionId: id(result.revision_id), revision: integer(contentFields(result.question).change_revision) };
+  const question = contentFields(result.question);
+  return { draft, revisionId: id(result.revision_id), revision: integer(question.change_revision), ownerKind: question.owner_kind };
 }
 
 export async function saveEditorialDraft(draft: EditorialDraft, requestId: string, scope: QuestionScope,

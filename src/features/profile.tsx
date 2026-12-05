@@ -7,11 +7,12 @@ import { transportApiError } from "../services/supabase/apiError";
 import { BillingControls } from "./BillingControls";
 import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 
-export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
+export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyChange }: {
   account: WorkspaceAccount;
   onAccount: (account: WorkspaceAccount) => void;
   onReload: () => void;
   onSignOut: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -23,6 +24,11 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
   const name = profile.display_name || "Your account";
   const initials = profile.display_name.split(/\s+/).map((word) => word[0] ?? "").join("").slice(0, 2).toUpperCase();
   const planName = access.plan === "premium" ? "Premium" : "Free";
+
+  useEffect(() => {
+    onDirtyChange(dirty || saving);
+    return () => onDirtyChange(false);
+  }, [dirty, saving, onDirtyChange]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -103,10 +109,10 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
   return (
     <div className="wrap account-studio">
       {header("Account settings", "Profile", "Personalize your preparation.")}
-      <div className="main-split">
-        <div className="card">
+      <div className="account-hero">
+        <section className="account-identity">
           <div className="row">
-            <div className="iconbox blue" style={{ width: "54px", height: "54px", fontSize: "22px" }}>
+            <div className="account-avatar" aria-hidden="true">
               {initials || "N."}
             </div>
             <div>
@@ -114,7 +120,16 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
               <p className="small muted">{planName} plan</p>
             </div>
           </div>
-          <div className="line" />
+        </section>
+        <section className="account-plan">
+          <h2>{planName} plan</h2>
+          {access.paidThrough && <p className="small muted">Access through {new Date(access.paidThrough).toLocaleDateString()}.</p>}
+          {isDodoTestOrigin(window.location.origin) && <BillingControls refresh={onReload} />}
+        </section>
+      </div>
+      <div className="main-split account-sections">
+        <section>
+          <h2>Personal details</h2>
           <form key={profile.revision} className="stack" onSubmit={submit} onChange={() => setDirty(true)} onReset={() => setDirty(false)}>
             <label className="field">
               <span>Display name</span>
@@ -163,22 +178,22 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
               onReload();
             }}>Reload profile</button>
           </div>}
-        </div>
+        </section>
         <div className="stack">
-          <div className="card">
-            <div className="row between">
-              <div><h3>Dark mode</h3><p className="small muted">Adjust your workspace appearance.</p></div>
-              <button className="switch" role="switch" aria-checked={profile.dark_theme} aria-label="Dark mode"
-                disabled={saving || dirty || !!pending.current} onClick={() => void save({ dark_theme: !profile.dark_theme })}>
-                <span className="switchTrack" />
-              </button>
+          <section>
+            <h2>Appearance</h2>
+            <div className="account-theme" aria-label="Workspace theme">
+              {[false, true].map((dark) => <button className="btn outline" key={String(dark)}
+                aria-pressed={profile.dark_theme === dark} disabled={saving || dirty || !!pending.current}
+                onClick={() => { if (profile.dark_theme !== dark) void save({ dark_theme: dark }); }}>
+                <span aria-hidden="true" className={dark ? "theme-dark" : "theme-light"} />
+                {dark ? "Dark" : "Light"}
+              </button>)}
             </div>
             {dirty && <p className="small muted">Save or discard profile edits to change appearance.</p>}
-          </div>
-          <div className="card">
-            <h3>Your access</h3>
-            <p className="small muted">{planName} plan</p>
-            {access.paidThrough && <p className="small muted">Access through {new Date(access.paidThrough).toLocaleDateString()}.</p>}
+          </section>
+          <section>
+            <h2>Your access</h2>
             <ul>
               {access.features.filter((feature) => feature.limit !== null).map((feature) => (
                 <li key={feature.code} className="small">
@@ -187,10 +202,13 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
                 </li>
               ))}
             </ul>
-            {isDodoTestOrigin(window.location.origin) && <BillingControls refresh={onReload} />}
-          </div>
-          <div className="card stack">
-            <h3>Data and progress</h3>
+          </section>
+          <section>
+            <h2>Account &amp; security</h2>
+            <button className="btn outline" onClick={onSignOut}>Sign out</button>
+          </section>
+          <section className="stack">
+            <h2>Data &amp; privacy</h2>
             <p className="small muted">Request a copy of your account data or ask for its deletion.</p>
             <div className="row wraprow">
               <button className="btn outline" disabled={saving} onClick={() => void requestData(false)}>Request export</button>
@@ -205,10 +223,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
                 </div>
               </>
             )}
-          </div>
-          <div>
-            <button className="btn outline" onClick={onSignOut}>Sign out</button>
-          </div>
+          </section>
         </div>
       </div>
     </div>

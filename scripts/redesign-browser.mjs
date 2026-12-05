@@ -54,7 +54,7 @@ async function accessibility(page, label) {
 
 async function publicSurface(page, engine) {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : 900 });
     for (const [name, path] of [["landing", "/"], ["auth", "/workspace/question-bank"]]) {
       const response = await page.goto(origin + path);
       assert.equal(response.status(), 200);
@@ -97,36 +97,53 @@ async function publicSurface(page, engine) {
     }
   }
   if (phase === "before") return;
+  if (engine === "chromium") await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays;
+    window.diamondDraws = 0;
+    WebGL2RenderingContext.prototype.drawArrays = function (...argumentsList) {
+      if (this.canvas.closest(".hero-stage")) window.diamondDraws++;
+      return draw.apply(this, argumentsList);
+    };
+  });
   await page.goto(origin);
-  await page.locator(".landing-lead button").click();
+  await page.locator(".hero-copy").getByRole("button", { name: "Start preparing" }).click();
   await page.waitForURL("**/#workspace");
   await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
   await page.goBack();
   await page.locator("#landing-title").waitFor();
-  await page.evaluate(() => {
-    const story = document.querySelector("#story");
-    window.scrollTo({ top: story.offsetTop + story.offsetHeight * .5, behavior: "instant" });
-  });
-  await page.waitForFunction(() => document.querySelector(".scene-dots .current")?.getAttribute("aria-label") !== "Dashboard");
-  if (engine === "chromium") await capture(page, "after-landing-walkthrough");
-  await page.evaluate(() => window.scrollTo({ top: document.querySelector("#story").offsetTop, behavior: "instant" }));
-  await page.waitForFunction(() => document.querySelector(".scene-dots .current")?.getAttribute("aria-label") === "Dashboard");
+  if (engine === "chromium") {
+    await page.locator('.hero-stage canvas[data-renderer="webgl2"]').waitFor();
+    const frame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() =>
+      requestAnimationFrame(() => resolve(window.diamondDraws)))));
+    await page.waitForFunction(() => window.diamondDraws > 2);
+    await page.getByRole("button", { name: "Pause motion" }).click();
+    const paused = await frame();
+    assert.equal(await frame(), paused, "Paused Bayer field must stop drawing");
+    await page.getByRole("button", { name: "Resume motion" }).click();
+    await page.mouse.click(1250, 190);
+    await page.waitForFunction((first) => window.diamondDraws > first + 1, paused);
+  }
+  await page.getByRole("link", { name: "Explore the approach" }).click();
+  await page.waitForURL("**/#approach");
+  await page.locator("#approach-title").waitFor();
+  if (engine === "chromium") await capture(page, "after-landing-approach");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
+  await page.goto(origin);
   await page.locator("#landing-title").waitFor();
-  assert.equal(await page.locator(".stage").evaluate((node) => getComputedStyle(node).position), "relative");
+  assert.equal(await page.locator(".hero-stage").evaluate((node) => getComputedStyle(node).position), "relative");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   if (engine === "chromium") await capture(page, "after-landing-reduced");
 }
 
 async function signedInShell(page, engine) {
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : 900 });
     for (const dark of [false, true]) {
       for (const role of ["student", "admin"]) {
         await page.goto(devOrigin + "/scripts/redesign-shell-fixture.html?role=" + role + (dark ? "&dark" : ""));
         await page.locator(".workspace-shell").waitFor();
         if (dark) await page.locator("html.dark").waitFor({ state: "attached" });
-        const desktop = width > 900;
+        const desktop = width > 720;
         const nav = page.locator(desktop ? "#desktop-navigation" : "#drawer-navigation");
         const menu = page.getByRole("button", { name: "Menu", exact: true });
         const paths = await nav.locator("a").evaluateAll((links) => links.map((link) => link.pathname));
@@ -167,7 +184,8 @@ async function signedInShell(page, engine) {
 
 try {
   for (const engine of browsers) {
-    const browser = await playwright[engine].launch({ headless: true });
+    const browser = await playwright[engine].launch({ headless: true,
+      ...(engine === "chromium" && { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }) });
     try {
       const page = await browser.newPage();
       page.setDefaultTimeout(8000);

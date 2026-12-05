@@ -35,6 +35,9 @@ export type Database = {
 "admin_archive_mock":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_content_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_asset_location":
 { Args: { "asset_id": string,"revision_id": string }; Returns: Json
                            },
@@ -66,6 +69,9 @@ export type Database = {
 { Args: { "word_id": string }; Returns: Json
                            },
 "admin_get_student": { Args: { target_account_id: string; purpose: string }; Returns: Json };
+"admin_access_policy": { Args: Record<string, never>; Returns: Json };
+"admin_content_activity": { Args: Record<string, never>; Returns: Json };
+"admin_catalog_archive": { Args: { collection: string; search?: string; after_id?: string }; Returns: Json };
 "dodo_my_billing": { Args: Record<string, never>; Returns: Json };
 "dodo_admin_billing": { Args: { target: string; purpose: string }; Returns: Json };
 "dodo_webhook_failures": { Args: Record<string, never>; Returns: Json };

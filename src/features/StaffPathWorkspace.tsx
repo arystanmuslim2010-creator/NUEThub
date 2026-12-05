@@ -15,10 +15,12 @@ import { StaffBankWorkspace } from "./StaffBankWorkspace";
 type Panel = "path" | "stage" | "edit" | "publish";
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 
-export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
+export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
+  publisher: boolean; initialDraft?: string; initialPath?: string;
+}) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof getEditorialPaths>>>(null);
   const [subjects, setSubjects] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>["subjects"]>([]);
-  const [pathId, setPathId] = useState<string>(null);
+  const [pathId, setPathId] = useState<string>(initialPath ?? null);
   const [questionStage, setQuestionStage] = useState<string>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [edited, setEdited] = useState<EditorialStage>(null);
@@ -35,6 +37,7 @@ export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
   const cachedRequest = useRef<{ key: string; id: string }>(null);
   const scope = useMemo<QuestionScope>(() => ({ owner_kind: "stage", stage_id: questionStage }), [questionStage]);
   const path = catalog?.paths.find((item) => item.id === pathId);
+  const openedInitialDraft = useRef(false);
 
   useEffect(() => {
     const operation = new AbortController();
@@ -45,10 +48,16 @@ export function StaffPathWorkspace({ publisher }: { publisher: boolean }) {
         setSubjects(taxonomy.subjects);
         setCatalog(data);
         setPathId((current) => current ?? data.paths[0]?.id ?? null);
+        if (initialDraft && pathId === initialPath && !openedInitialDraft.current) {
+          openedInitialDraft.current = true;
+          const stage = data.stages.find((item) => item.id === initialDraft);
+          if (stage) run(() => openStage(stage));
+          else setError(message(new ApiError("NOT_FOUND")));
+        }
       }).catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  }, [pathId, reload]);
+  }, [pathId, reload, initialDraft, initialPath]);
 
   function run(operation: () => Promise<void>) {
     if (pending.current) return;

@@ -1,5 +1,7 @@
 # Статус редизайна NUEThub
 
+Recovery Master заменяет приведённую ниже историческую оценку R0–R6. Текущая работа и критерии в [RECOVERY_STATUS.md](RECOVERY_STATUS.md).
+
 Ветка `codex/redesign-r0-r6` начата от `04c0e47` и перенесена на `origin/main` (`3508292`), когда там появилась документация принятого обновления Beta. Комплект найден в `C:\NUEThub\NUEThub_Redesign_Handoff`.
 
 | Этап | Результат |

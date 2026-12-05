@@ -6,7 +6,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 
-const app = "http://127.0.0.1:55174";
+const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55174";
+assert.equal(new URL(app).hostname, "127.0.0.1");
 const api = "http://127.0.0.1:55421";
 const publicKey = process.env.NUETHUB_TEST_PUBLISHABLE_KEY;
 const workerKey = process.env.NUETHUB_TEST_SECRET_KEY;
@@ -94,7 +95,7 @@ async function workspace(account, width, height) {
   page.on("pageerror", (error) => errors.push(error.message));
   const btn = (name) => page.getByRole("button", { name, exact: true });
   const shell = page.locator(".workspace-shell");
-  const nav = page.locator(width > 900 ? "#desktop-navigation" : "#drawer-navigation");
+  const nav = page.locator(width > 720 ? "#desktop-navigation" : "#drawer-navigation");
   async function login() {
     await page.goto(app + "/#workspace");
     const signIn = page.getByRole("heading", { name: "Sign in", exact: true });
@@ -107,7 +108,7 @@ async function workspace(account, width, height) {
     }
   }
   async function openBank() {
-    if (width <= 900) await btn("Menu").click();
+    if (width <= 720) await btn("Menu").click();
     await nav.getByRole("link", { name: "Question Bank", exact: true }).click();
   }
   async function screenshot(name, suffix = "browser") {
@@ -145,6 +146,7 @@ try {
   await unverifiedDialog.getByText("Verify your admin session once to publish.", { exact: false }).waitFor();
   await unverifiedDialog.getByRole("button",{name:"Cancel",exact:true}).click();
   await editor.nav.getByRole("link",{name:"Settings",exact:true}).click();
+  await editor.btn("Security").click();
   await editor.btn("Set up or verify authenticator").click();
   await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await editor.btn("Verify").click();

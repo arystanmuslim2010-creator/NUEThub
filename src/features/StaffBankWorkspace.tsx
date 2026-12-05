@@ -20,7 +20,7 @@ type DraftSnapshot = Awaited<ReturnType<typeof getEditorialDraft>>;
 type Report = Awaited<ReturnType<typeof getEditorialReports>>[number];
 type QuestionAction = "publish" | "archive" | "restore";
 type Panel =
-  | { kind: "edit"; row?: EditorialQuestion; saved?: DraftSnapshot }
+  | { kind: "edit"; id?: string; saved?: DraftSnapshot }
   | { kind: "import" }
   | { kind: "topic" }
   | { kind: "change"; row: EditorialQuestion; action: QuestionAction }
@@ -30,8 +30,8 @@ const bank: QuestionScope = { owner_kind: "bank" };
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const reportLabel = (value: string) => value.replaceAll("_", " ");
 
-export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId, reportsOnly = false }: {
-  publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string; reportsOnly?: boolean;
+export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId, reportsOnly = false, initialDraft }: {
+  publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string; reportsOnly?: boolean; initialDraft?: string;
 }) {
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>>(null);
   const [page, setPage] = useState<Awaited<ReturnType<typeof getEditorialQuestions>>>(null);
@@ -52,6 +52,17 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   const [mfaNeeded, setMfaNeeded] = useState(false);
   const request = useRef<{ key: string; id: string }>(null);
   const cursor = cursorStack.at(-1);
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    const operation = new AbortController();
+    getEditorialDraft(initialDraft, undefined, operation.signal).then((draft) => {
+      if (operation.signal.aborted) return;
+      if (draft.ownerKind !== "bank") throw new ApiError("NOT_FOUND");
+      setPanel({ kind: "edit", id: initialDraft, saved: draft });
+    }).catch((cause) => { if (!operation.signal.aborted) setError(errorMessage(cause)); });
+    return () => operation.abort();
+  }, [initialDraft]);
 
   useEffect(() => {
     const operation = new AbortController();
@@ -215,7 +226,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
                     <td><div className="row wraprow">
                       {row.status !== "withdrawn" && (row.status !== "archived" || row.draftRevisionId) &&
                         btn("Edit", () => run(async () =>
-                          open({ kind: "edit", row, saved: await getEditorialDraft(row.id) })), "outline smallbtn", { disabled: blocked })}
+                          open({ kind: "edit", id: row.id, saved: await getEditorialDraft(row.id) })), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.draftRevisionId && row.status !== "withdrawn" &&
                         btn("Publish", () => open({ kind: "change", row, action: "publish" }), "primary smallbtn", { disabled: blocked })}
                       {publisher && row.status === "archived" &&
@@ -238,12 +249,12 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
       {scope.owner_kind === "bank" && !archive && !reportMode && <div className="section"><div className="notice">
         Question Bank questions are independent of fixed stages and reserved mock papers.
       </div></div>}
-      {panel?.kind === "edit" && taxonomy && <QuestionDraftEditor key={panel.row?.id ?? "new"} taxonomy={taxonomy}
+      {panel?.kind === "edit" && taxonomy && <QuestionDraftEditor key={panel.id ?? "new"} taxonomy={taxonomy}
         saved={panel.saved?.draft} snapshotId={panel.saved?.revisionId} busy={busy} error={error} onClose={close}
         fixedSubject={subjectId} topicRequired={scope.owner_kind === "bank"}
         onSave={(draft, requestId) => run(async () => {
           await saveEditorialDraft(draft, requestId, scope,
-            panel.row && { id: panel.row.id, revision: panel.saved?.revision ?? panel.row.revision });
+            panel.id && { id: panel.id, revision: panel.saved.revision });
           saved("Draft saved.");
         })} />}
       {panel?.kind === "topic" && <WorkspaceDialog title="Create topic" busy={busy} onClose={close}>

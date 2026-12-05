@@ -26,6 +26,7 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
   const [error,setError] = useState("");
   const [reload,setReload] = useState(0);
   const [dialog,setDialog] = useState(false);
+  const [confirmPaper,setConfirmPaper] = useState<string>(null);
   const [subjects,setSubjects] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>["subjects"]>([]);
   const [topics,setTopics] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>["topics"]>([]);
   const [subject,setSubject] = useState("");
@@ -86,6 +87,17 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
 
   const all = catalog?.items ?? [];
   const papers = all.filter((paper) => filter === "solved" ? Boolean(paper.latest) : filter === "unsolved" ? !paper.latest : true);
+  const [featured, ...remaining] = papers;
+  const selectedPaper = papers.find((paper) => paper.id === confirmPaper);
+  type Paper = NonNullable<typeof featured>;
+  const minutes = (paper: Paper) => paper.sections.reduce((sum,section) => sum + section.durationSeconds, 0) / 60;
+  const questions = (paper: Paper) => paper.sections.reduce((sum,section) => sum + section.count, 0);
+  const actions = (paper: Paper) => <div className="row wraprow">
+    {paper.lock ? <span className="small muted">{paper.lock === "quota_exhausted" ? "Free preview already used" : "Premium"}</span> :
+      btn(paper.latest ? "Retake" : "Start test", () => setConfirmPaper(paper.id),
+        "primary", { disabled: busy || loading })}
+    {paper.latest && btn("Review", () => open(paper.latest.id), "outline", { disabled: busy })}
+  </div>;
   const availability = catalog?.access.features.find((item) => item.code === "custom_mock")?.enabled === true;
   const alert = error && <div className="notice" role="alert">{error} {retry.current ?
     btn("Retry",retry.current,"outline smallbtn",{ disabled: busy }) :
@@ -102,9 +114,28 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
         onClick={() => { setFilter(value);setCursor(null);setError(""); }}>{label}</button>
     ))}</div></div>
     <div className="section">
+      {featured && <section className="exam-feature">
+        <div>
+          <h2>{featured.title}</h2>
+          {featured.description && <p className="muted">{featured.description}</p>}
+          <dl className="exam-facts">
+            <div><dt>Questions</dt><dd>{questions(featured)}</dd></div>
+            <div><dt>Minutes</dt><dd>{minutes(featured)}</dd></div>
+            <div><dt>Sections</dt><dd>{featured.sections.length}</dd></div>
+          </dl>
+          {featured.preview && catalog.access.plan === "free" && <p className="small muted">Free preview</p>}
+          {actions(featured)}
+        </div>
+        <ol className="exam-outline" aria-label="Timed sections">
+          {featured.sections.map((section, index) => <li key={index}>
+            <div className="iconbox">{icon("clock", 20)}</div>
+            <div><strong>{section.title}</strong><span>{section.count} questions · {section.durationSeconds / 60} min</span></div>
+          </li>)}
+        </ol>
+      </section>}
       <div className="exam-ledger">
         {loading && !catalog ? <div className="card empty" role="status">Loading mock tests…</div> :
-          papers.length === 0 ? <div className="card empty">No tests for this filter.</div> : papers.map((paper) => (
+          papers.length === 0 ? <div className="card empty">No tests for this filter.</div> : remaining.map((paper) => (
             <article className="card exam-ledger-row" key={paper.id}>
               <div>
               <div className="row between"><div className="iconbox">{icon("clock",22)}</div>
@@ -117,11 +148,7 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
               </div>
               <div><div className="label">Latest raw result</div>
               <div className="metric" style={{ marginTop: "9px" }}>{paper.latest ? <>{paper.latest.correct} <small>/ {paper.latest.total}</small></> : "—"}</div></div>
-              <div className="row wraprow">
-                {paper.lock ? <span className="small muted">{paper.lock === "quota_exhausted" ? "Free preview already used" : "Premium"}</span> :
-                  btn(paper.latest ? "Retake" : "Start test",() => start(paper.id),"primary",{ disabled: busy || loading })}
-                {paper.latest && btn("Review",() => open(paper.latest.id),"outline",{ disabled: busy })}
-              </div>
+              {actions(paper)}
             </article>
           ))}
       </div>
@@ -144,6 +171,22 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
         <div>{item.correct} / {item.total} {btn("Review",() => open(item.id),"outline smallbtn",{ disabled: busy })}</div>
       </div>)}
     </div>}
+    {selectedPaper && <WorkspaceDialog title={active ? "An exam is already running" : "Ready to begin?"}
+      busy={busy} onClose={() => setConfirmPaper(null)}>
+      {active ? <p>The current timer continues. Resume it before starting another test.</p> : <>
+        <p>{selectedPaper.title} · {questions(selectedPaper)} questions · {minutes(selectedPaper)} minutes.</p>
+        <p className="muted">Each section has its own timer. The timer continues when you leave. Answers are released after the complete exam.</p>
+      </>}
+      {alert}
+      <div className="row between wraprow">
+        {btn("Cancel", () => setConfirmPaper(null), "outline", { disabled: busy })}
+        {btn(active ? "Resume exam" : "Begin test", () => {
+          setConfirmPaper(null);
+          if (active) open(active);
+          else start(selectedPaper.id);
+        }, "primary", { disabled: busy })}
+      </div>
+    </WorkspaceDialog>}
     {dialog && <WorkspaceDialog title="Custom timed test" busy={busy} onClose={() => setDialog(false)}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { App, WorkspaceBrand } from "./App";
+import { App } from "./App";
+import { BrandImage } from "../components/BrandImage";
+import { DiamondField } from "../landing/DiamondField";
 import { AuthEntry } from "./AuthEntry";
 import { PublicAppearance } from "./PublicAppearance";
 import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
@@ -97,10 +99,12 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
 
   return (
     <div className="auth-shell">
-      <header className="top"><div className="wrap top-inner">
-        <WorkspaceBrand onClick={() => { window.location.href = "/"; }} />
-        <PublicAppearance />
-      </div></header>
+      <DiamondField still />
+      <div className="auth-veil" aria-hidden="true" />
+      <header className="quiet-auth-header">
+        <a className="brand" href="/"><BrandImage /></a>
+        <div className="row"><a href="/">Back to home</a><PublicAppearance /></div>
+      </header>
       <main id="app" className="page-main">
         {pending ? <div className="wrap"><p role="status">Checking your session…</p></div>
           : recovery || !session ? (
@@ -116,6 +120,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
             </div>
           )}
       </main>
+      <footer className="quiet-auth-footer">NUEThub · Independent NUET preparation</footer>
     </div>
   );
 }

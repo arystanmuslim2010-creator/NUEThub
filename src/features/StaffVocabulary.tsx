@@ -44,7 +44,7 @@ function ContextField({ label, value, multiline, onChange }: {
   </label>;
 }
 
-export function StaffVocabulary({ publisher }: { publisher: boolean }) {
+export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolean; initialDraft?: string }) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof listEditorialWords>>>(null);
   const [cursor, setCursor] = useState<string>(null);
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>>(null);
@@ -61,6 +61,19 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
   const [error, setError] = useState("");
   const pending = useRef(false);
   const request = useRef<{ payload: string; id: string }>(null);
+
+  useEffect(() => {
+    if (!initialDraft) return;
+    const operation = new AbortController();
+    getEditorialWord(initialDraft, operation.signal).then((word) => {
+      if (operation.signal.aborted) return;
+      setRecord(word);
+      setPanel("edit");
+    }).catch((cause) => {
+      if (!operation.signal.aborted) setError(cause instanceof Error ? cause.message : "Draft could not be loaded.");
+    });
+    return () => operation.abort();
+  }, [initialDraft]);
 
   useEffect(() => {
     const operation = new AbortController();
