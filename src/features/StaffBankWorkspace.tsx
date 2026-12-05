@@ -183,8 +183,8 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
         {!panel && status}
         {reportMode ? (
           <div className="stack">
-            {reports === null ? <p role="status">{busy || loading ? "Loading reports…" :
-              mfaNeeded || factor ? "Reports require recent verification." : "Reports have not loaded."}</p> :
+            {reports === null ? (busy || loading ? <p role="status">Loading reports…</p> :
+              (mfaNeeded || factor) && <p role="status">Reports require recent verification.</p>) :
               reports.length === 0 ? <p className="empty">No reports.</p> : reports.map((report) => (
                 <div key={report.id} className="row between wraprow">
                   <div><b>{reportLabel(report.reason)}</b> {tag(report.status)}<p>{report.detail}</p></div>

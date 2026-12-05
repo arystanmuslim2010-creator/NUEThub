@@ -91,6 +91,7 @@
   outline: 2px solid var(--redesign-accent);
   outline-offset: 3px;
 }
+:is(.workspace-shell, .auth-shell) .btn.outline:not(:focus-visible) { outline: none; }
 
 .workspace-shell { --rail-width: 96px; padding-inline-start: var(--rail-width); }
 .workspace-shell.rail-expanded { --rail-width: 223px; }
@@ -289,6 +290,7 @@
 }
 .auth-panel h1 { font-size: clamp(29px, 6vw, 42px); }
 .auth-panel :is(input, .btn) { min-height: 44px; }
+.auth-panel .btn.ghost { background: transparent; color: var(--primary); padding-inline: 8px; }
 .auth-panel .auth-divider {
   display: flex;
   align-items: center;
