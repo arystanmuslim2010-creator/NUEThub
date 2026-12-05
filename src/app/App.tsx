@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { header } from "../components/ui";
+import { header, icon } from "../components/ui";
+import { BrandImage } from "../components/BrandImage";
 import type { WorkspaceAccount } from "../services/supabase/account";
 import { ProfilePage } from "../features/profile";
 import { AdminSecurity } from "../features/AdminSecurity";
 import type { PracticeEntry } from "../features/PathWorkspace";
+import type { VocabularyPracticeState } from "../services/supabase/vocabulary";
 import { adminHref, adminSections, currentAddress, navigateWorkspace, studentHref, studentSections,
   type StudentDestination, type WorkspaceRoute } from "./workspaceRoutes";
 
@@ -18,14 +20,13 @@ const Analytics = lazy(async () => ({ default: (await import("../pages/Analytics
 const Vocabulary = lazy(async () => ({ default: (await import("../features/vocabulary")).Vocabulary }));
 const StaffVocabulary = lazy(async () => ({ default: (await import("../features/StaffVocabulary")).StaffVocabulary }));
 const StaffStudents = lazy(async () => ({ default: (await import("../features/StaffStudents")).StaffStudents }));
+const navIcons = { dashboard: "chart", overview: "chart", path: "target", bank: "book", mocks: "clock",
+  analytics: "chart", vocab: "vocab", profile: "settings", students: "brain", archive: "bookmark", settings: "settings" };
 
 export function WorkspaceBrand({ onClick }: { onClick: () => void }) {
   return (
-    <button className="brand" onClick={onClick}>
-      <span className="mark">N.</span>
-      <span style={{ letterSpacing: "-.075em" }}>
-        NUET<span style={{ fontWeight: 400, color: "#bacaad", letterSpacing: "-.045em" }}>hub</span>
-      </span>
+    <button className="brand" type="button" onClick={onClick}>
+      <BrandImage />
     </button>
   );
 }
@@ -42,7 +43,10 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
   const staff = account.roles.some((role) => role !== "student");
   const publisher = account.roles.includes("admin") || account.roles.includes("owner");
   const [launch, setLaunch] = useState<{ address: string; practice?: PracticeEntry; quick?: boolean }>(null);
-  const nav = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [vocabularyFilters, setVocabularyFilters] = useState<VocabularyPracticeState[] | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
   const location = useMemo(() => ({ address }), [address]);
   const activeLocation = useRef(location);
   const admin = route.area === "admin" && staff;
@@ -63,11 +67,19 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
 
   useEffect(() => {
     activeLocation.current = location;
-    nav.current?.querySelector(".active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (drawer.current?.open) drawer.current.close();
     window.scrollTo(0, 0);
     setLaunch((current) => current?.address === address ? current : null);
     return () => { activeLocation.current = null; };
   }, [location, address]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia?.("(min-width: 901px)");
+    if (!desktop) return;
+    function onResize() { if (desktop.matches && drawer.current?.open) drawer.current.close(); }
+    desktop.addEventListener("change", onResize);
+    return () => desktop.removeEventListener("change", onResize);
+  }, []);
 
   function navigate(next: StudentDestination & { quick?: boolean }) {
     const target = studentHref(next);
@@ -82,7 +94,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
   }
 
   function leaveSession() {
-    if (destination) navigate({ page: destination.page, subject: destination.subject });
+    if (destination) navigate({ page: destination.page, subject: destination.subject, topic: destination.topic });
   }
 
   function practiceRequested(entry: PracticeEntry) {
@@ -90,24 +102,55 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
     else setLaunch({ address, practice: entry });
   }
 
+  function navigation(id: string) {
+    return <nav id={id} className="workspace-navigation" aria-label={admin ? "Administration" : "Workspace"}>
+      {routes.map(([section, , text]) => {
+        const destinationHref = admin ? adminHref(section as typeof adminSections[number][0])
+          : studentHref({ page: section as StudentDestination["page"] });
+        return <a key={section} href={destinationHref}
+          className={active === section ? "active" : undefined}
+          aria-current={active === section ? "page" : undefined} title={text}
+          onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (drawer.current?.open) drawer.current.close();
+            navigateWorkspace(destinationHref);
+          }}>{icon(navIcons[section], 21)}<span>{text}</span></a>;
+      })}
+    </nav>;
+  }
+
   return (
-    <>
+    <div className={expanded ? "workspace-shell rail-expanded" : "workspace-shell"}>
+      <a className="skip-link" href="#app" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("app")?.focus();
+      }}>Skip to content</a>
+      <aside className="workspace-rail">
+        <button type="button" className="rail-toggle" aria-expanded={expanded} aria-controls="desktop-navigation"
+          aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
+          onClick={() => setExpanded(!expanded)}>{icon(expanded ? "back" : "arrow", 19)}</button>
+        {navigation("desktop-navigation")}
+      </aside>
+      <dialog className="workspace-drawer" aria-label="Workspace navigation" id="mobile-navigation"
+        ref={drawer} onClose={() => setDrawerOpen(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) drawer.current?.close(); }}>
+        <div className="drawer-content">
+          <button type="button" className="rail-toggle" aria-label="Close navigation" onClick={() => drawer.current?.close()}>
+            {icon("x", 20)}
+          </button>
+          {navigation("drawer-navigation")}
+        </div>
+      </dialog>
       <header className="top">
         <div className="wrap top-inner">
+          <button className="btn outline mobile-menu" type="button" aria-expanded={drawerOpen}
+            aria-controls="mobile-navigation" onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>Menu</button>
           <WorkspaceBrand onClick={() => navigate({ page: "dashboard" })} />
-          <nav className="nav" ref={nav} aria-label="Workspace">
-            {admin ? adminSections.map(([id, , text]) => (
-              <button key={id} className={active === id ? "active" : ""} aria-current={active === id ? "page" : undefined}
-                onClick={() => navigateWorkspace(adminHref(id))}>{text}</button>
-            )) : studentSections.map(([id, , text]) => (
-              <button key={id} className={destination?.page === id ? "active" : ""} aria-current={destination?.page === id ? "page" : undefined}
-                onClick={() => navigate({ page: id })}>{text}</button>
-            ))}
-          </nav>
           <div className="top-tools">
             {staff && <button className="btn smallbtn" id="workspace"
               onClick={() => admin ? navigate({ page: "dashboard" }) : navigateWorkspace(adminHref("overview"))}>
-              {admin ? "Student ↗" : "Admin ↗"}
+              {admin ? "Student" : "Admin"}
             </button>}
             <button className="account" onClick={() => navigate({ page: "profile" })} aria-label="Profile">
               {initials || "N."}
@@ -115,7 +158,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           </div>
         </div>
       </header>
-      <main id="app" className="page-main">
+      <main id="app" className="page-main" tabIndex={-1}>
         {denied || route.area === "unknown" ? (
           <div className="wrap">
             {header("Workspace", denied ? "Access denied" : "Page not found", "")}
@@ -126,7 +169,9 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} />
         ) : active === "bank" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}>
-            <BankWorkspace key={address} entry={practiceEntry} onSession={sessionOpened} onReturn={leaveSession} />
+            <BankWorkspace key={address} entry={practiceEntry} initialTopic={destination?.topic}
+              onClearTopic={() => navigateWorkspace(studentHref({ page: "bank" }), true)}
+              onSession={sessionOpened} onReturn={leaveSession} />
           </Suspense>
         ) : active === "path" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Practice Path…</p>}>
@@ -142,17 +187,40 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           <Suspense fallback={<p className="wrap" role="status">Loading Dashboard…</p>}><Dashboard name={name} navigate={navigate} /></Suspense>
         ) : active === "analytics" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Analytics…</p>}>
-            <Analytics onMock={(id) => navigate({ page: "mocks", id })} />
+            <Analytics onMock={(id) => navigate({ page: "mocks", id })}
+              onPractice={(subject, topic) => navigate(topic ? { page: "bank", topic } : { page: "path", subject })} />
           </Suspense>
         ) : active === "vocab" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Vocabulary…</p>}>
             <Vocabulary key={address} resumeId={destination?.id} quickStart={launch?.address === address && launch.quick}
+              practiceStates={vocabularyFilters} onPracticeStates={setVocabularyFilters}
               onSession={sessionOpened} onReturn={leaveSession} />
           </Suspense>
         ) : (
           <div className="wrap">
-            {header(admin ? "Administration" : "Preparation workspace", label, "")}
-            {admin && active === "settings" && publisher
+            {header(admin ? "Administration" : "Preparation workspace", admin && active === "overview" ? "Content Studio" : label, "")}
+            {admin && active === "overview" ? <>
+              <div className="studio-intro card stack">
+                <div>
+                  <h2>Prepare content for publication</h2>
+                  <p className="muted">Open a collection to review current drafts, versions and published material.</p>
+                </div>
+                <div className="studio-links">
+                  {adminSections.filter(([id]) => id !== "overview" && (publisher || (id !== "students" && id !== "settings")))
+                    .map(([id, , text]) => <a key={id} className="btn outline" href={adminHref(id)} onClick={(event) => {
+                      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      navigateWorkspace(adminHref(id));
+                    }}>{icon(navIcons[id], 18)}{text}</a>)}
+                </div>
+              </div>
+              {publisher && <div className="section stack">
+                <h2>Learner reports</h2>
+                <Suspense fallback={<p role="status">Loading reports…</p>}>
+                  <StaffBankWorkspace publisher reportsOnly />
+                </Suspense>
+              </div>}
+            </> : admin && active === "settings" && publisher
               ? <AdminSecurity />
               : admin && active === "students" && publisher
                 ? <Suspense fallback={<p role="status">Loading Students…</p>}><StaffStudents owner={account.roles.includes("owner")} /></Suspense>
@@ -177,6 +245,6 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           <span>No affiliation with NU</span>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

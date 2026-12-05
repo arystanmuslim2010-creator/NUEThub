@@ -9,6 +9,8 @@ import {
   AnalyticsPreview,
 } from "./PreviewScreens";
 import { VocabularyPreview } from "./VocabularyPreview";
+import { BrandImage } from "../components/BrandImage";
+import { PublicAppearance } from "../app/PublicAppearance";
 import "./landing.css";
 
 type LandingProps = { onOpenWorkspace: (page?: Page) => void };
@@ -24,10 +26,7 @@ const NAV_LABELS = [
 function Brand() {
   return (
     <a className="brand" href="#top" aria-label="NUEThub home">
-      <span className="brandmark">N.</span>
-      <span>
-        NUET<em>hub</em>
-      </span>
+      <BrandImage />
     </a>
   );
 }
@@ -92,12 +91,19 @@ export function Landing({ onOpenWorkspace }: LandingProps) {
             </a>
             <a href="#vocabulary">Vocabulary</a>
           </nav>
-          <button className="pill" onClick={() => open()}>
-            Explore the app
-          </button>
+          <PublicAppearance />
+          <button className="pill landing-signin" onClick={() => open()}>Sign in</button>
         </div>
       </header>
       <main id="top">
+        <section className="landing-lead" aria-labelledby="landing-title">
+          <div className="landing-field" aria-hidden="true" />
+          <div className="landing-lead-copy">
+            <h1 id="landing-title">Your next move<span> matters.</span></h1>
+            <p>Build your reasoning. Prepare for the NUET.</p>
+            <button className="pill" onClick={() => open()}>Open the workspace</button>
+          </div>
+        </section>
         <section
           ref={story}
           className="story"
@@ -107,17 +113,9 @@ export function Landing({ onOpenWorkspace }: LandingProps) {
           <div className="stage">
             <div className="stage-tone" aria-hidden="true" />
             <div className="stage-top">
-              <div>
-                <div className="eyebrow" style={{ marginBottom: 15 }}>
-                  NUET preparation platform
-                </div>
-                <h1 className="hero-title">
-                  One exam.<span>One clear path.</span>
-                </h1>
-              </div>
+              <h2 className="hero-title">A practice space for the way you think.</h2>
               <div className="hero-side">
-                <div className="eyebrow">Built for NUET</div>
-                <p>Practice, mock exams and progress. In one hub.</p>
+                <p>Mathematics and Thinking Skills, from your first question to your final mock.</p>
                 <button className="pill" onClick={show}>
                   Try the preview
                 </button>
@@ -225,7 +223,7 @@ export function Landing({ onOpenWorkspace }: LandingProps) {
               <span className="brand">
                 NUET<em>hub</em>
               </span>
-              <span>Independent preparation platform · Frontend preview</span>
+              <span>Independent NUET preparation platform · No affiliation with NU</span>
               <a href="#top">Back to top</a>
             </div>
           </div>

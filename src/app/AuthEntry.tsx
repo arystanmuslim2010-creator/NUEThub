@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { isAuthApiError } from "@supabase/supabase-js";
-import { header } from "../components/ui";
 import { authRedirect, supabase } from "../services/supabase/client";
 import { rememberAuthDestination } from "./workspaceRoutes";
 
@@ -104,9 +103,10 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
   }
 
   return (
-    <div className="wrap">
-      {header("NUEThub", headings[action], "Access your preparation workspace.")}
-      <section className="card stack" style={{ maxWidth: "32rem" }}>
+    <div className="wrap auth-layout">
+      <section className="card stack auth-panel" aria-labelledby="auth-title">
+        <h1 id="auth-title">{headings[action]}</h1>
+        {action === "login" && <p className="muted">Your NUET preparation workspace</p>}
         {!supabase ? <p role="status">Sign-in is temporarily unavailable.</p> : (
           <>
             <form className="stack" onSubmit={submit}>
@@ -129,12 +129,12 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                   <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required />
                 </label>
               )}
-              <div><button className="btn primary" type="submit" disabled={busy}>
+              <button className="btn primary" type="submit" disabled={busy}>
                 {action === "reset" ? "Send recovery link" : headings[action]}
-              </button></div>
+              </button>
             </form>
             {action === "login" && (
-              <div><button className="btn outline" disabled={busy} onClick={() => {
+              <button className="btn outline" disabled={busy} onClick={() => {
                 void run(async () => {
                   rememberAuthDestination();
                   const { error } = await supabase.auth.signInWithOAuth({
@@ -142,7 +142,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                   });
                   if (error) throw error;
                 });
-              }}>Continue with Google</button></div>
+              }}>Continue with Google</button>
             )}
             {!recovery && (
               <div className="row wraprow">

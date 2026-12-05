@@ -295,27 +295,27 @@ export function useStoryMotion() {
         );
         stage.style.setProperty(
           "--scene-ink",
-          mix([24, 36, 30], [248, 249, 239], dark),
+          mix([36, 33, 25], [245, 241, 233], dark),
         );
         stage.style.setProperty(
           "--scene-muted",
-          mix([105, 115, 106], [211, 226, 204], dark),
+          mix([102, 95, 81], [215, 203, 183], dark),
         );
         stage.style.setProperty(
           "--scene-label",
-          mix([36, 77, 60], [184, 207, 175], dark),
+          mix([137, 99, 38], [221, 175, 83], dark),
         );
         stage.style.setProperty(
           "--foot-color",
-          mix([105, 115, 106], [218, 230, 211], dark),
+          mix([102, 95, 81], [215, 203, 183], dark),
         );
         stage.style.setProperty(
           "--dot-color",
-          mix([194, 205, 189], [104, 130, 107], dark),
+          mix([222, 215, 201], [122, 103, 76], dark),
         );
         stage.style.setProperty(
           "--dot-active",
-          mix([36, 77, 60], [218, 233, 204], dark),
+          mix([137, 99, 38], [221, 175, 83], dark),
         );
       }
       if (chart)

@@ -6,6 +6,8 @@ import { rpc } from "./rpc";
 
 export type VocabularyMode = "mixed" | "cards" | "context" | "review";
 export type VocabularyMinutes = 5 | 10;
+export const vocabularyPracticeStates = ["new", "still_learning", "known", "learned", "needs_review"] as const;
+export type VocabularyPracticeState = typeof vocabularyPracticeStates[number];
 export type WordCursor = { term: string; id: string };
 const modes = ["mixed", "cards", "context", "review"] as const;
 const statuses = ["open", "completed", "expired", "revoked"] as const;
@@ -107,8 +109,16 @@ export async function listWords(search: string, dueOnly: boolean, after?: WordCu
     next: data.next_cursor === null ? null : { term: string(next.term), id: id(next.id) },
   };
 }
-export async function openVocabulary(mode: VocabularyMode, minutes: VocabularyMinutes, request_id: string) {
-  return session(await rpc("start_vocab", { mode, minutes, request_id }));
+export async function getVocabularyPracticeCounts(signal?: AbortSignal) {
+  const data = fields(await rpc("vocab_practice_counts", {}, signal));
+  return Object.fromEntries(vocabularyPracticeStates.map((state) =>
+    [state, count(data[state] ?? 0)])) as Record<VocabularyPracticeState, number>;
+}
+export async function openVocabulary(mode: VocabularyMode, minutes: VocabularyMinutes, request_id: string,
+  practiceStates?: VocabularyPracticeState[]) {
+  return session(practiceStates
+    ? await rpc("start_vocab_practice", { minutes, practice_states: practiceStates, request_id })
+    : await rpc("start_vocab", { mode, minutes, request_id }));
 }
 export async function resumeVocabulary(session_id?: string, signal?: AbortSignal) {
   return session(await rpc("resume_vocab", { session_id }, signal));

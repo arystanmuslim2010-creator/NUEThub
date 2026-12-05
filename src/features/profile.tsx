@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { header } from "../components/ui";
 import { readAccount, readData, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
@@ -17,11 +17,19 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [deletion, setDeletion] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const pending = useRef<{ patch: Json; revision: number; id: string } | null>(null);
   const { profile, access } = account;
   const name = profile.display_name || "Your account";
   const initials = profile.display_name.split(/\s+/).map((word) => word[0] ?? "").join("").slice(0, 2).toUpperCase();
   const planName = access.plan === "premium" ? "Premium" : "Free";
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true; }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   async function save(patch?: Json) {
     if (saving || !supabase) return;
@@ -44,6 +52,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
       }
       pending.current = null;
       onAccount(readAccount(result.data, account.id));
+      setDirty(false);
       setNotice("Profile saved.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save your profile.");
@@ -65,6 +74,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
       daily_goal: Number(fields.get("goal")),
       raw_goal_correct: optionalNumber("correct"),
       raw_goal_total: optionalNumber("total"),
+      ...(profile.timezone ? { timezone: String(fields.get("timezone") ?? "").trim() } : {}),
     });
   }
 
@@ -91,7 +101,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
   }
 
   return (
-    <div className="wrap">
+    <div className="wrap account-studio">
       {header("Account settings", "Profile", "Personalize your preparation.")}
       <div className="main-split">
         <div className="card">
@@ -105,7 +115,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
             </div>
           </div>
           <div className="line" />
-          <form key={profile.revision} className="stack" onSubmit={submit}>
+          <form key={profile.revision} className="stack" onSubmit={submit} onChange={() => setDirty(true)} onReset={() => setDirty(false)}>
             <label className="field">
               <span>Display name</span>
               <input name="name" required maxLength={70} defaultValue={profile.display_name} />
@@ -120,6 +130,14 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
                 <input name="goal" type="number" min={1} max={200} defaultValue={profile.daily_goal} required />
               </label>
             </div>
+            {profile.timezone && <label className="field">
+              <span>Time zone</span>
+              <input name="timezone" defaultValue={profile.timezone} list="profile-timezones" maxLength={63} required />
+              <datalist id="profile-timezones">
+                {Intl.supportedValuesOf?.("timeZone").map((zone) => <option key={zone} value={zone} />)}
+                <option value="Asia/Almaty" /><option value="Asia/Qyzylorda" /><option value="UTC" />
+              </datalist>
+            </label>}
             <div className="grid2">
               <label className="field">
                 <span>Target correct answers</span>
@@ -130,9 +148,9 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
                 <input name="total" type="number" min={1} max={60} defaultValue={profile.raw_goal_total ?? ""} />
               </label>
             </div>
-            <div><button className="btn primary" disabled={saving || !!pending.current}>
+            <div className="row wraprow"><button className="btn primary" disabled={saving || !!pending.current}>
               {saving ? "Saving…" : "Save changes"}
-            </button></div>
+            </button>{dirty && <button type="reset" className="btn outline" disabled={saving || !!pending.current}>Discard edits</button>}</div>
           </form>
           {notice && <p role="status">{notice}</p>}
           {error && <p role="alert">{error}</p>}
@@ -141,6 +159,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
             <button className="btn outline" disabled={saving} onClick={() => {
               pending.current = null;
               setError("");
+              setDirty(false);
               onReload();
             }}>Reload profile</button>
           </div>}
@@ -150,10 +169,11 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut }: {
             <div className="row between">
               <div><h3>Dark mode</h3><p className="small muted">Adjust your workspace appearance.</p></div>
               <button className="switch" role="switch" aria-checked={profile.dark_theme} aria-label="Dark mode"
-                disabled={saving || !!pending.current} onClick={() => void save({ dark_theme: !profile.dark_theme })}>
+                disabled={saving || dirty || !!pending.current} onClick={() => void save({ dark_theme: !profile.dark_theme })}>
                 <span className="switchTrack" />
               </button>
             </div>
+            {dirty && <p className="small muted">Save or discard profile edits to change appearance.</p>}
           </div>
           <div className="card">
             <h3>Your access</h3>

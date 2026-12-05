@@ -90,7 +90,7 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
   const alert = error && <div className="notice" role="alert">{error} {retry.current ?
     btn("Retry",retry.current,"outline smallbtn",{ disabled: busy }) :
     btn("Reload",() => { setError("");setReload((key) => key + 1); },"outline smallbtn",{ disabled: busy })}</div>;
-  return <div className="wrap">
+  return <div className="wrap exam-desk">
     {header("Exam readiness","Mock Tests","Full-length simulations and focused sections. Practice under time pressure.")}
     {alert}
     {active && <div className="card row between wraprow" style={{ marginBottom: "18px" }}>
@@ -98,14 +98,15 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
       {btn("Resume exam",() => open(active),"primary",{ disabled: busy })}
     </div>}
     <div className="row wraprow between"><div className="chips">{filters.map(([value,label]) => (
-      <button type="button" className={"chip " + (filter === value ? "active" : "")} key={value} disabled={busy}
+      <button type="button" className={"chip " + (filter === value ? "active" : "")} aria-pressed={filter === value} key={value} disabled={busy}
         onClick={() => { setFilter(value);setCursor(null);setError(""); }}>{label}</button>
     ))}</div></div>
     <div className="section">
-      <div className="grid3">
+      <div className="exam-ledger">
         {loading && !catalog ? <div className="card empty" role="status">Loading mock tests…</div> :
           papers.length === 0 ? <div className="card empty">No tests for this filter.</div> : papers.map((paper) => (
-            <div className="card" key={paper.id}>
+            <article className="card exam-ledger-row" key={paper.id}>
+              <div>
               <div className="row between"><div className="iconbox">{icon("clock",22)}</div>
                 {tag(paper.latest ? "Completed" : "Not started",paper.latest ? "good" : "")}</div>
               <h2 style={{ fontSize: "21px",margin: "17px 0 9px" }}>{paper.title}</h2>
@@ -113,15 +114,15 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
               <div className="chips">{tag(paper.sections.reduce((sum,section) => sum+section.durationSeconds,0)/60 + " min")}
                 {tag(paper.sections.reduce((sum,section) => sum+section.count,0) + " questions")}
                 {paper.preview && catalog.access.plan === "free" && tag("Free preview")}</div>
-              <div className="line" />
-              <div className="label">Latest raw result</div>
-              <div className="metric" style={{ marginTop: "9px" }}>{paper.latest ? <>{paper.latest.correct} <small>/ {paper.latest.total}</small></> : "—"}</div>
+              </div>
+              <div><div className="label">Latest raw result</div>
+              <div className="metric" style={{ marginTop: "9px" }}>{paper.latest ? <>{paper.latest.correct} <small>/ {paper.latest.total}</small></> : "—"}</div></div>
               <div className="row wraprow">
                 {paper.lock ? <span className="small muted">{paper.lock === "quota_exhausted" ? "Free preview already used" : "Premium"}</span> :
                   btn(paper.latest ? "Retake" : "Start test",() => start(paper.id),"primary",{ disabled: busy || loading })}
                 {paper.latest && btn("Review",() => open(paper.latest.id),"outline",{ disabled: busy })}
               </div>
-            </div>
+            </article>
           ))}
       </div>
       {(cursor || catalog?.next) && <div className="row wraprow">
@@ -131,7 +132,7 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
     </div>
     <div className="section">
       <div className="card main-split" style={{ alignItems: "center" }}>
-        <div><div className="eyebrow">Custom simulation</div><h2 style={{ margin: "8px 0" }}>Build your own practice test</h2>
+        <div><h2 style={{ margin: "8px 0" }}>Build your own practice test</h2>
           <p className="muted">Choose a subject, question count and time limit. Questions come from the published Question Bank.</p></div>
         <div style={{ textAlign: "right" }}>{btn(<>Customize {icon("arrow",15)}</>,() => { setSubject("");setDialog(true); },
           "outline",{ disabled: !availability || busy || loading })}{!availability && !loading && <p className="small muted">Premium</p>}</div>

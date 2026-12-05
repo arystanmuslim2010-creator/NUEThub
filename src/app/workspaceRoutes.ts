@@ -23,7 +23,7 @@ export const adminSections = [
 ] as const;
 
 type StudentPage = typeof studentSections[number][0];
-export type StudentDestination = { page: StudentPage; id?: string; subject?: string };
+export type StudentDestination = { page: StudentPage; id?: string; subject?: string; topic?: string };
 export type WorkspaceRoute = ({ area: "student" } & StudentDestination) | { area: "admin"; tab: AdminTab }
   | { area: "unknown" };
 const notification = "nuethub:navigation";
@@ -45,18 +45,22 @@ export function readWorkspaceRoute(address: URL): WorkspaceRoute | null {
   const page = student[0];
   const id = address.searchParams.get("session");
   const subject = address.searchParams.get("subject");
+  const topic = address.searchParams.get("topic");
   if (id !== null && (!identifier.test(id) || !["bank", "path", "mocks", "vocab"].includes(page))) {
     return { area: "unknown" };
   }
   if (subject !== null && (!identifier.test(subject) || page !== "path")) return { area: "unknown" };
-  return { area: "student", page, id: id?.toLowerCase(), subject: subject?.toLowerCase() };
+  if (topic !== null && (!identifier.test(topic) || page !== "bank")) return { area: "unknown" };
+  return { area: "student", page, id: id?.toLowerCase(), subject: subject?.toLowerCase(),
+    ...(topic !== null ? { topic: topic.toLowerCase() } : {}) };
 }
 
-export function studentHref({ page, id, subject }: StudentDestination) {
+export function studentHref({ page, id, subject, topic }: StudentDestination) {
   const slug = studentSections.find(([section]) => section === page)[1];
   const query = new URLSearchParams();
   if (id) query.set("session", id);
   if (subject) query.set("subject", subject);
+  if (topic) query.set("topic", topic);
   return "/workspace/" + slug + (query.size ? "?" + query : "");
 }
 

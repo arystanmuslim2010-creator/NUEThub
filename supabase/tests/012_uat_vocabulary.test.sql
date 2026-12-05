@@ -46,6 +46,9 @@ select is((select count(*) from jsonb_array_elements(nuet_api.admin_word_list()#
 set local "request.jwt.claims"='{"sub":"da000000-0000-4000-8000-000000000002","session_id":"da100000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}';
 select is(nuet_api.start_vocab('mixed',10,gen_random_uuid())#>>'{error,code}','PLAN_REQUIRED','Free keeps five-minute limit');
 select is(nuet_api.start_vocab('context',5,gen_random_uuid())#>>'{error,code}','PLAN_REQUIRED','Free cannot request test-only access');
+select is(nuet_api.vocab_practice_counts()#>>'{error,code}','PLAN_REQUIRED','Free cannot read premium Practice filter counts');
+select is(nuet_api.start_vocab_practice(5,array['new'],gen_random_uuid())#>>'{error,code}',
+  'PLAN_REQUIRED','Filtered Practice retains plan checks');
 select set_config('fixture.free',(nuet_api.start_vocab('mixed',5,gen_random_uuid())->'data')::text,true) is not null;
 select is(current_setting('fixture.free')::jsonb->>'flow','recall','Free starts a server-controlled recall flow');
 select is(jsonb_array_length(current_setting('fixture.free')::jsonb->'items'),2,'Free sees only eligible words');
@@ -151,5 +154,32 @@ select is(current_setting('fixture.due_outcome')::jsonb->>'consecutiveDueSuccess
 select ok((current_setting('fixture.due_outcome')::jsonb->>'dueAt')::timestamptz between
   now()+interval '7 days' and clock_timestamp()+interval '7 days','Second verified review is scheduled seven days out');
 select is(nuet_api.get_analytics()#>>'{data,vocab,mastered}','1','Mastery appears after spaced verified evidence');
+select is(nuet_api.finish_vocab((current_setting('fixture.due_test')::jsonb->>'id')::uuid,gen_random_uuid())->>'ok',
+  'true','The review is completed before the next deck');
+select is(nuet_api.vocab_practice_counts()->'data',
+  '{"learned":2,"needs_review":1,"still_learning":1}'::jsonb,'Practice counts use exclusive current progress states');
+select is(nuet_api.start_vocab_practice(5,array[]::text[],gen_random_uuid())#>>'{error,code}',
+  'VALIDATION_ERROR','An empty filter never falls back to All');
+select is(nuet_api.start_vocab_practice(5,array['other'],gen_random_uuid())#>>'{error,code}',
+  'VALIDATION_ERROR','Unknown categories are rejected');
+select is(nuet_api.start_vocab_practice(5,array['new'],gen_random_uuid())#>>'{error,code}',
+  'INSUFFICIENT_POOL','No matching words never falls back to another category');
+select set_config('fixture.filtered',(nuet_api.start_vocab_practice(5,array['still_learning','needs_review'],
+  'da400000-0000-4000-8000-000000000002')->'data')::text,true) is not null;
+select is(jsonb_array_length(current_setting('fixture.filtered')::jsonb->'items'),2,'Practice selects the union before pinning');
+select is(current_setting('fixture.filtered')::jsonb#>'{items,0,context}','null'::jsonb,'Filtered queue still begins with private recall');
+select is(nuet_api.start_vocab_practice(5,array['needs_review','still_learning'],
+  'da400000-0000-4000-8000-000000000002')#>>'{data,id}',current_setting('fixture.filtered')::jsonb->>'id',
+  'Retry with reordered filters resumes the pinned queue');
+select is(nuet_api.start_vocab_practice(5,array['learned'],
+  'da400000-0000-4000-8000-000000000002')#>>'{error,code}','IDEMPOTENCY_CONFLICT',
+  'Changed filters cannot reuse a request ID');
+select is(nuet_api.start_vocab_practice(5,array['learned'],gen_random_uuid())#>>'{error,code}','ACTIVE_SESSION',
+  'Changing filters cannot replace an active queue');
+select ok(not has_function_privilege('anon','nuet_api.vocab_practice_counts()','execute'),
+  'Practice counts require authentication');
+reset role;
+select ok(not has_function_privilege('authenticated','nuet_private.issue_vocab(text,integer,uuid,boolean,text[])','execute'),
+  'Learners cannot call the internal pinned queue issuer');
 select * from finish();
 rollback;

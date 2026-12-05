@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { App, WorkspaceBrand } from "./App";
 import { AuthEntry } from "./AuthEntry";
+import { PublicAppearance } from "./PublicAppearance";
 import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
 import { transportApiError } from "../services/supabase/apiError";
@@ -95,9 +96,10 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
   }
 
   return (
-    <>
+    <div className="auth-shell">
       <header className="top"><div className="wrap top-inner">
         <WorkspaceBrand onClick={() => { window.location.href = "/"; }} />
+        <PublicAppearance />
       </div></header>
       <main id="app" className="page-main">
         {pending ? <div className="wrap"><p role="status">Checking your session…</p></div>
@@ -114,6 +116,6 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
             </div>
           )}
       </main>
-    </>
+    </div>
   );
 }

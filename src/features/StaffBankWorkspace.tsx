@@ -30,13 +30,13 @@ const bank: QuestionScope = { owner_kind: "bank" };
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const reportLabel = (value: string) => value.replaceAll("_", " ");
 
-export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId }: {
-  publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string;
+export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId, reportsOnly = false }: {
+  publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string; reportsOnly?: boolean;
 }) {
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>>(null);
   const [page, setPage] = useState<Awaited<ReturnType<typeof getEditorialQuestions>>>(null);
   const [reports, setReports] = useState<Report[]>(null);
-  const [reportMode, setReportMode] = useState(false);
+  const [reportMode, setReportMode] = useState(reportsOnly);
   const [cursorStack, setCursorStack] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   const [reload, setReload] = useState(0);
@@ -56,6 +56,17 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   useEffect(() => {
     const operation = new AbortController();
     setLoading(true);
+    if (reportsOnly) {
+      getEditorialReports(operation.signal).then((result) => {
+        if (!operation.signal.aborted) setReports(result);
+      }).catch((cause) => {
+        if (operation.signal.aborted) return;
+        if (cause instanceof ApiError && cause.requiresAuthenticator) setMfaNeeded(true);
+        setError(errorMessage(cause));
+      })
+        .finally(() => { if (!operation.signal.aborted) setLoading(false); });
+      return () => operation.abort();
+    }
     Promise.all([
       getEditorialTaxonomy(operation.signal),
       getEditorialQuestions(scope, archive, cursor, operation.signal),
@@ -66,7 +77,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
     }).catch((cause) => { if (!operation.signal.aborted) setError(errorMessage(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  }, [archive, cursor, reload, scope]);
+  }, [archive, cursor, reload, scope, reportsOnly]);
 
   function run(operation: () => Promise<void>) {
     if (busyRef.current) return;
@@ -148,7 +159,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   return (
     <>
       <div className="card">
-        <div className="row between wraprow">
+        {!reportsOnly && <><div className="row between wraprow">
           <form className="row flex1" onSubmit={(event) => {
             event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get("q") ?? "").trim().toLowerCase());
           }}>
@@ -168,11 +179,12 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
               "outline smallbtn", { disabled: busy })}
           </div>
         </div>
-        <div className="line" />
+        <div className="line" /></>}
         {!panel && status}
         {reportMode ? (
           <div className="stack">
-            {reports === null ? <p role="status">{busy ? "Loading reports…" : "Reports require recent verification."}</p> :
+            {reports === null ? <p role="status">{busy || loading ? "Loading reports…" :
+              mfaNeeded || factor ? "Reports require recent verification." : "Reports have not loaded."}</p> :
               reports.length === 0 ? <p className="empty">No reports.</p> : reports.map((report) => (
                 <div key={report.id} className="row between wraprow">
                   <div><b>{reportLabel(report.reason)}</b> {tag(report.status)}<p>{report.detail}</p></div>
@@ -185,7 +197,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
                   </div>
                 </div>
               ))}
-            {btn("Refresh reports", loadReports, "outline smallbtn", { disabled: busy })}
+            {btn("Refresh reports", loadReports, "outline smallbtn", { disabled: blocked })}
           </div>
         ) : (
           <div className="tablewrap">

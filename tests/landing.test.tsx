@@ -51,16 +51,16 @@ function button(text: string, within: ParentNode = host) {
   );
 }
 const jump = () => {};
-it("preserves the approved hero and connects the CTA to the actual app", () => {
+it("shows the redesign headline and connects sign-in to the actual app", () => {
   mount(<Landing onOpenWorkspace={open} />);
   expect(host.querySelector("h1")?.textContent).toBe(
-    "One exam.One clear path.",
+    "Your next move matters.",
   );
   expect(host.querySelectorAll(".screen")).toHaveLength(5);
   expect(document.documentElement.classList.contains("nh-marketing")).toBe(
     true,
   );
-  click(button("Explore the app"));
+  click(button("Sign in"));
   expect(open).toHaveBeenCalledWith(undefined);
 });
 it("scrubs scene states in both directions, darkens exam mode, and adapts path", () => {
@@ -151,13 +151,14 @@ it("flips vocabulary cards, repeats or advances, and sets duration", () => {
 it("opens the branded access screen from the landing and hides navigation before sign-in", () => {
   window.history.replaceState(null, "", "/");
   mount(<AppRoot />);
-  click(button("Explore the app"));
+  click(button("Sign in"));
   expect(window.location.hash).toBe("#workspace");
   expect(host.querySelector(".nh-landing")).toBeNull();
   expect(document.documentElement.classList.contains("nh-marketing")).toBe(
     false,
   );
-  expect(host.querySelector(".top .brand")?.textContent).toContain("NUEThub");
+  const brand = host.querySelector(".top .brand");
+  expect(brand?.querySelector("img")?.alt ?? brand?.textContent).toContain("NUEThub");
   expect(host.textContent).toContain("Sign in");
   expect(host.querySelectorAll(".nav button")).toHaveLength(0);
 });

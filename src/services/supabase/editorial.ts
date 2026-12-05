@@ -173,8 +173,8 @@ export async function commitEditorialImport(review: ImportReview, requestId: str
   return integer(result.count);
 }
 
-export async function getEditorialReports() {
-  const result = contentFields(await rpc("admin_reports", { status_filter: null, page_size: 50 }));
+export async function getEditorialReports(signal?: AbortSignal) {
+  const result = contentFields(await rpc("admin_reports", { status_filter: null, page_size: 50 }, signal));
   return list(result.items, (value) => {
     const row = contentFields(value);
     return { id: id(row.id), questionId: id(row.question_id), revisionId: id(row.revision_id),

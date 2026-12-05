@@ -305,6 +305,9 @@ export type Database = {
 "start_vocab":
 { Args: { "minutes": number,"mode": string,"request_id": string }; Returns: Json
                            },
+"start_vocab_practice":
+{ Args: { "minutes": number,"practice_states": string[],"request_id": string }; Returns: Json
+                           },
 "submit_exam_section":
 { Args: { "attempt_id": string,"expected_section_revision": number,"request_id": string,"section_id": string }; Returns: Json
                            },
@@ -318,6 +321,9 @@ export type Database = {
 { Args: { "after_id"?: string,"after_term"?: string,"due_only"?: boolean,"page_size"?: number,"search"?: string }; Returns: Json
                            },
 "vocab_summary":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"vocab_practice_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            }
           }

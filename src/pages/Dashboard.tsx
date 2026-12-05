@@ -27,28 +27,35 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
   const daily = data ? ratio(data.daily.completed, data.daily.goal) : null;
 
   return <>
-    <section className="hero">
-      <div className="wrap">
-        <div>
-          <div className="eyebrow">Your preparation, in focus</div>
-          <h1>Prepare with purpose.</h1>
-          <p>{name ? "Welcome, " + name.split(/\s+/)[0] + ". " : ""}Build confidence one question, one skill and one mock exam at a time.</p>
-          <div className="row wraprow" style={{ marginTop: 24 }}>
-            {btn(<>Continue practice {icon("arrow", 15)}</>, goPractice, "light")}
-            {btn("Quick vocabulary", () => navigate({ page: "vocab" }), "", {
-              style: { background: "#314a39", color: "#fff", border: "1px solid #4a6250" },
-            })}
-          </div>
-        </div>
-        <div className="hero-panel">
-          <div className="label">Exam countdown</div>
-          <div className="metric">{data?.countdown ?? "—"}</div>
-          <p>{data ? data.countdown === null ? "Choose your exam date in Profile." : "Your selected examination date." : "Days until your exam"}</p>
-          <button className="textbtn" style={{ color: "#c6d8b2", marginTop: 12 }} onClick={() => navigate({ page: "profile" })}>Update exam date →</button>
-        </div>
+    <div className="wrap study-desk">
+      <div className="page-head">
+        <h1>{name ? "Welcome, " + name.split(/\s+/)[0] : "Dashboard"}</h1>
       </div>
-    </section>
-    <div className="wrap">
+      <div className="study-desk-lead">
+        <section className="card study-desk-feature stack">
+          <h2>{data?.resume.practice ? "Continue your practice" : "Start a practice session"}</h2>
+          <p className="muted">{data?.resume.practice ? "Pick up where you left off." :
+            "Work through your next milestone or choose a question from the bank."}</p>
+          <div className="row wraprow">
+            {btn(data?.resume.practice ? "Resume practice" : "Open Practice Path", goPractice, "primary")}
+            {btn("Question Bank", () => navigate({ page: "bank" }), "outline")}
+          </div>
+        </section>
+        <section className="card stack">
+          <div>
+            <h2>Daily question goal</h2>
+            {data && <><div className="metric">{raw(data.daily.completed, data.daily.goal)}</div>
+              {daily !== null && bar(daily, true)}</>}
+          </div>
+          <div>
+            {data?.countdown !== undefined && data.countdown !== null &&
+              <p className="muted">{data.countdown} days until your exam</p>}
+            <button className="textbtn" onClick={() => navigate({ page: "profile" })}>
+              {data?.countdown == null ? "Set exam date" : "Update exam date"}
+            </button>
+          </div>
+        </section>
+      </div>
       {error && <div className="card">
         <p role="alert">{error}</p>
         {btn("Retry", () => { setError(""); setReload((value) => value + 1); }, "outline")}
@@ -65,9 +72,6 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
           <div><h3>Mock exam in progress</h3><p className="muted small">Time continues while you are away.</p></div>
           {btn("Resume exam", () => navigate({ page: "mocks", id: data.resume.mock }), "primary")}
         </div>}
-        {data.resume.practice && <div className="section card row between wraprow">
-          <h3>Unfinished practice</h3>{btn("Resume practice", goPractice, "primary")}
-        </div>}
         {data.resume.vocab && <div className="section card row between wraprow">
           <h3>Vocabulary session in progress</h3>
           {btn("Resume vocabulary", () => navigate({ page: "vocab", id: data.resume.vocab }), "primary")}
@@ -79,14 +83,6 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
           </div>
           <div className="main-split">
             <div className="card">
-              <div className="row between">
-                <div><div className="label">Daily question goal</div>
-                  <div className="metric" style={{ margin: "10px 0 12px" }}>{raw(data.daily.completed, data.daily.goal)}</div>
-                </div>
-                {daily !== null && tag(daily + "% complete", "good")}
-              </div>
-              {daily !== null && bar(daily, true)}
-              <div className="line" />
               {data.stages.subjects.map((subject, index) => <div key={subject.id} className="row" style={{ margin: "15px 0" }}>
                 <div className="iconbox">{subjectIcon(index)}</div>
                 <div className="flex1"><h3>{subject.title}</h3><div className="muted small">{subject.completed} of {subject.total} stages</div></div>
@@ -98,19 +94,18 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
                 {btn(recommendation.title, () => navigate({ page: "path", subject: recommendation.subject }), "outline smallbtn")}
               </div>}
             </div>
-            <div className="darkcard">
-              <div className="eyebrow" style={{ color: "#c3d1bf" }}>5-minute reset</div>
+            <div className="softcard">
               <h2 style={{ marginTop: 14, fontSize: 30 }}>One word at a time.</h2>
               <p className="muted" style={{ margin: "10px 0 22px" }}>Review high-value vocabulary and use it in exam-style contexts.</p>
-              <div className="metric" style={{ marginTop: 0 }}>{data.vocabulary.learned} <small style={{ color: "#b8c9b2" }}>known or learned</small></div>
+              <div className="metric" style={{ marginTop: 0 }}>{data.vocabulary.learned} <small className="muted">known or learned</small></div>
               <p className="small muted">{data.vocabulary.due} due for review</p>
-              {btn(<>Start quick session {icon("arrow", 15)}</>, () => navigate({ page: "vocab", quick: true }), "light")}
+              {btn("Start 5-minute session", () => navigate({ page: "vocab", quick: true }), "outline")}
             </div>
           </div>
         </div>
         <div className="section">
           <div className="sectionhead"><h2>Find your weak spots</h2>
-            <button className="textbtn" onClick={() => navigate({ page: "analytics" })}>View analytics →</button>
+            <button className="textbtn" onClick={() => navigate({ page: "analytics" })}>View analytics</button>
           </div>
           <div className="grid3">
             {data.subjects.map((subject, index) => {

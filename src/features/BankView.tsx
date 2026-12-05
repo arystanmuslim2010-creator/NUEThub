@@ -5,7 +5,7 @@ export type BankFilter = "subject" | "topic" | "difficulty" | "status" | "search
 export interface BankViewProps {
   filters: Record<BankFilter, string>;
   fields: { label: string; id: Exclude<BankFilter, "search">; options: [string, string][] }[];
-  items: { id: string; number: number; title: string; tone: string; bookmarked: boolean; locked?: boolean }[];
+  items: { id: string; number: number; title: string; tone: string; bookmarked: boolean; locked?: boolean; subject?: string }[];
   total: number;
   busy?: boolean;
   generatingDisabled?: boolean;
@@ -21,8 +21,15 @@ export interface BankViewProps {
 
 export function BankView({ filters, fields, items, total, busy, generatingDisabled, empty, intro, footer, pageControls,
   onFilter, onReset, onGenerate, onQuestion }: BankViewProps) {
+  const groups = new Map<string, BankViewProps["items"]>();
+  for (const item of items) {
+    const subject = item.subject ?? "";
+    const group = groups.get(subject);
+    if (group) group.push(item);
+    else groups.set(subject, [item]);
+  }
   return (
-    <div className="wrap">
+    <div className="wrap number-index">
       {header("Focused practice", "Question Bank", "Filter questions by subject, skills and your personal progress.")}
       {intro}
       <div className="card">
@@ -57,7 +64,7 @@ export function BankView({ filters, fields, items, total, busy, generatingDisabl
             <h2>{total} questions</h2>
             <p className="muted small">Select a number to solve directly, or generate a session.</p>
           </div>
-          {btn(<>Generate practice {icon("arrow", 14)}</>, onGenerate, "primary",
+          {btn("Generate practice", onGenerate, "primary",
             { disabled: busy || generatingDisabled || total === 0 })}
         </div>
         <div className="card" aria-busy={busy}>
@@ -69,14 +76,19 @@ export function BankView({ filters, fields, items, total, busy, generatingDisabl
             {tag(<>{icon("bookmark", 12)} Bookmarked</>)}
           </div>
           {items.length ? (
-            <div className="qlist">
-              {items.map((item) => (
-                <button key={item.id} className={"qnum " + item.tone + (item.bookmarked ? " flagged" : "")}
-                  title={item.title} aria-label={item.title} disabled={busy}
-                  onClick={() => onQuestion(item.id)}>
-                  {item.number}{item.locked && <span aria-hidden="true">{icon("lock", 11)}</span>}
-                </button>
-              ))}
+            <div className="stack">
+              {[...groups].map(([subject, questions]) => <section key={subject}>
+                {subject && <h3>{subject}</h3>}
+                <div className="qlist">
+                  {questions.map((item) => (
+                    <button key={item.id} className={"qnum " + item.tone + (item.bookmarked ? " flagged" : "")}
+                      title={item.title} aria-label={item.title} disabled={busy}
+                      onClick={() => onQuestion(item.id)}>
+                      {item.number}{item.locked && <span aria-hidden="true">{icon("lock", 11)}</span>}
+                    </button>
+                  ))}
+                </div>
+              </section>)}
             </div>
           ) : (
             <div className="empty" role="status">{empty ?? "No questions match these filters."}</div>

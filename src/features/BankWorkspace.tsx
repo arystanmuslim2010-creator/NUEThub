@@ -39,10 +39,11 @@ function toFilters(state: Record<BankFilter, string>): BankFilters {
   };
 }
 
-export function BankWorkspace({ entry, fromPath = false, onSession, onReturn }: {
-  entry?: PracticeEntry; fromPath?: boolean; onSession: (id: string) => void; onReturn: () => void;
+export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTopic, onSession, onReturn }: {
+  entry?: PracticeEntry; fromPath?: boolean; initialTopic?: string; onClearTopic?: () => void;
+  onSession: (id: string) => void; onReturn: () => void;
 }) {
-  const [filters, setFilters] = useState(defaults);
+  const [filters, setFilters] = useState(() => initialTopic ? { ...defaults, topic: initialTopic } : defaults);
   const [cursorStack, setCursorStack] = useState<BankCursor[]>([]);
   const [data, setData] = useState<BankPage>(null);
   const [taxonomy, setTaxonomy] = useState<Taxonomy>(null);
@@ -284,6 +285,7 @@ export function BankWorkspace({ entry, fromPath = false, onSession, onReturn }: 
         </div>
       ) : (
         <BankView filters={filters} onFilter={changeFilter} onReset={() => {
+          if (initialTopic && onClearTopic) { onClearTopic(); return; }
           setFilters(defaults); setCursorStack([]); setData(null); setError(""); setLoadKey((key) => key + 1);
         }} onQuestion={(id) => {
           const question = data?.items.find((candidate) => candidate.id === id);
@@ -308,6 +310,7 @@ export function BankWorkspace({ entry, fromPath = false, onSession, onReturn }: 
           ]}
           items={(data?.items ?? []).map((row) => ({
             id: row.id, number: row.bankNumber, tone: tone[row.status], bookmarked: row.bookmarked, locked: !row.accessible,
+            subject: subjectNames[row.subject],
             title: "#" + row.bankNumber + " · " + subjectNames[row.subject] +
               (row.accessible ? "" : row.lockReason === "quota_exhausted" ? " · Daily limit reached" : " · Premium"),
           }))}
