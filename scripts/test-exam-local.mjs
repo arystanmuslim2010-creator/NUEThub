@@ -44,13 +44,13 @@ const result={ browser:browser.version(),viewports:[1440,390],imports:0,fullScor
   crossTabConflict:false,repeatSubmit:false,leaseAfterExpiry:false };
 try {
   const staff=await workspacePage(browser,app,admin,1440,1000);
-  await staff.button("Admin ↗").click();
-  await staff.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await staff.button("Admin").click();
+  await staff.go("Settings");
   await staff.button("Set up or verify authenticator").click();
   await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await staff.button("Verify").click();
   await staff.page.getByText("Authenticator verified for this session.").waitFor();
-  await staff.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
+  await staff.go("Mock Tests");
   const row=staff.page.getByRole("row").filter({hasText:title});
   await row.getByRole("button",{name:"Import paper",exact:true}).click();
   await staff.page.getByLabel("CSV or JSON file").setInputFiles({
@@ -70,7 +70,7 @@ try {
   await staff.context.close();
 
   const desktop=await workspacePage(browser,app,learner,1440,1000);
-  await desktop.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
+  await desktop.go("Mock Tests");
   await desktop.page.locator(".card").filter({has:desktop.page.getByRole("heading",{name:title,exact:true})})
     .getByRole("button",{name:"Start test",exact:true}).click();
   await desktop.page.getByRole("heading",{name:"Mathematics",exact:true}).waitFor();
@@ -97,7 +97,7 @@ try {
   await desktop.context.close();
 
   const mobile=await workspacePage(browser,app,learner,390,844);
-  await mobile.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
+  await mobile.go("Mock Tests");
   await mobile.button("Resume exam").click();
   await mobile.page.getByRole("heading",{name:"Mathematics",exact:true}).waitFor();
   await mobile.page.evaluate(()=>{ Date.now=()=>0; });

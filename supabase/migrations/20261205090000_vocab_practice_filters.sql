@@ -67,7 +67,8 @@ begin
     values(actor,'vocab','vocabulary',new_session_id,plan.id,started,started+make_interval(mins=>minutes)) returning id into lease;
   insert into nuet_private.vocabulary_sessions(id,account_id,mode,minutes,lease_id,started_at,deadline_at,flow)
     values(new_session_id,actor,mode,minutes,lease,started,started+make_interval(mins=>minutes),
-      case when legacy then 'legacy' when plan.code='premium' then 'phased' else 'recall' end) returning * into current_session;
+      case when legacy then 'legacy' when plan.code='premium' and mode<>'cards' then 'phased' else 'recall' end)
+    returning * into current_session;
   insert into nuet_private.vocabulary_session_items(session_id,account_id,word_id,word_revision_id,position,due_at_issue)
   select new_session_id,actor,p.word_id,p.version_id,(p.position-1)::integer,p.due
   from unnest(word_ids,item_ids,due_flags) with ordinality as p(word_id,version_id,due,position);

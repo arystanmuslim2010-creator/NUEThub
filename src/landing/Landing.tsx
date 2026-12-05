@@ -220,9 +220,7 @@ export function Landing({ onOpenWorkspace }: LandingProps) {
               </button>
             </div>
             <div className="footer">
-              <span className="brand">
-                NUET<em>hub</em>
-              </span>
+              <span className="brand-wordmark">NUET<span>hub</span></span>
               <span>Independent NUET preparation platform · No affiliation with NU</span>
               <a href="#top">Back to top</a>
             </div>

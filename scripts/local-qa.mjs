@@ -71,17 +71,21 @@ export async function workspacePage(browser, app, account, width, height, entry 
   const page = await context.newPage();
   const faults = [];
   page.on("pageerror", (error) => faults.push(error.message));
-  const nav = page.getByRole("navigation", { name: "Workspace" });
+  const nav = page.locator(width > 900 ? "#desktop-navigation" : "#drawer-navigation");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.goto(app + entry);
   await page.getByLabel("Email", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await button("Sign in").click();
-  await nav.waitFor();
+  await page.locator(".workspace-shell").waitFor();
+  async function go(name) {
+    if (width <= 900) await button("Menu").click();
+    await nav.getByRole("link", { name, exact: true }).click();
+  }
   async function snapshot(path) {
     assert.deepEqual(faults, [], "Browser page errors");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Page exceeds viewport width");
     await page.screenshot({ path });
   }
-  return { context, page, nav, button, snapshot };
+  return { context, page, nav, go, button, snapshot };
 }

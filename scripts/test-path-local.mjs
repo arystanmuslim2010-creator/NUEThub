@@ -71,11 +71,11 @@ const browser = await browserQa();
 const evidence = { browser: browser.version(), viewports: [], fixedRace: false, adaptiveFree: false, adaptivePremium: false };
 try {
   const desktop = await workspacePage(browser, app, learner, 1440, 1000);
-  await desktop.nav.getByRole("button", { name: "Practice Path", exact: true }).click();
+  await desktop.go("Practice Path");
   await desktop.page.getByRole("heading", { name: stageTitles[0] }).waitFor();
   await desktop.page.getByText("Premium", { exact: true }).waitFor();
   await desktop.snapshot(output + "/1440-fixed.png");
-  await desktop.button("Start").click();
+  await desktop.button("Start stage").click();
   await desktop.page.getByText("Fixed question 0 " + tag, { exact: true }).waitFor();
   await desktop.page.getByRole("button", { name: /Incorrect choice 0/ }).click();
   await desktop.button("Check answer").click();
@@ -83,7 +83,7 @@ try {
   await desktop.button("Finish practice").click();
   await desktop.page.getByText("60% is required to complete this milestone.").waitFor();
   await desktop.button("Return to Practice Path").click();
-  await desktop.button("Start").click();
+  await desktop.button("Start stage").click();
   await desktop.page.getByRole("button", { name: /Correct choice 0/ }).click();
   await desktop.button("Check answer").click();
   await desktop.page.getByText("Checked explanation 0", { exact: true }).waitFor();
@@ -102,7 +102,8 @@ try {
   evidence.viewports.push({ width: 1440, cases: ["fixed thresholds", "failed attempt", "retry", "premium gate"] });
 
   const mobile = await workspacePage(browser, app, learner, 390, 844);
-  await mobile.nav.getByRole("button", { name: "Practice Path", exact: true }).click();
+  await mobile.go("Practice Path");
+  await mobile.page.getByRole("button", { name: stageTitles[0] + " Completed" }).click();
   await mobile.button("Retry").waitFor();
   assert.equal(await mobile.page.getByText("Daily goal · 1 / 20 questions checked").count(), 1);
   const toggle = mobile.page.getByRole("switch", { name: "Adaptive Path" });

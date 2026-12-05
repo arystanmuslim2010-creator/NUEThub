@@ -28,14 +28,8 @@ export function VocabularyPreview() {
     <section className="vocab" id="vocabulary">
       <div className="wrap vocab-inner">
         <div>
-          <div
-            className="eyebrow"
-            style={{ color: "#3c5a3e", marginBottom: 28 }}
-          >
-            Vocabulary · On the go
-          </div>
           <h2>
-            5–10<small>minutes. Anywhere.</small>
+            5–10<small>minutes of vocabulary practice.</small>
           </h2>
           <p>Recall a word. Use it in context.</p>
           <div className="time-toggle" aria-label="Choose a session length">

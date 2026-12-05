@@ -109,6 +109,18 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
         {action === "login" && <p className="muted">Your NUET preparation workspace</p>}
         {!supabase ? <p role="status">Sign-in is temporarily unavailable.</p> : (
           <>
+            {action === "login" && <>
+              <button className="btn outline" disabled={busy} onClick={() => {
+                void run(async () => {
+                  rememberAuthDestination();
+                  const { error } = await supabase.auth.signInWithOAuth({
+                    provider: "google", options: { redirectTo: authRedirect() },
+                  });
+                  if (error) throw error;
+                });
+              }}>Continue with Google</button>
+              <p className="auth-divider"><span>or use email</span></p>
+            </>}
             <form className="stack" onSubmit={submit}>
               {!recovery && (
                 <label className="field">
@@ -133,17 +145,6 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                 {action === "reset" ? "Send recovery link" : headings[action]}
               </button>
             </form>
-            {action === "login" && (
-              <button className="btn outline" disabled={busy} onClick={() => {
-                void run(async () => {
-                  rememberAuthDestination();
-                  const { error } = await supabase.auth.signInWithOAuth({
-                    provider: "google", options: { redirectTo: authRedirect() },
-                  });
-                  if (error) throw error;
-                });
-              }}>Continue with Google</button>
-            )}
             {!recovery && (
               <div className="row wraprow">
                 {(["login", "signup", "reset"] as const).filter((value) => value !== action).map((value) => (

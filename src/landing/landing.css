@@ -1010,6 +1010,7 @@ html.nh-marketing body {
   border: 7px solid #253e2e;
   border-radius: 38px;
   background: #f9faf6;
+  color: #242119;
   padding: 20px 16px;
   box-shadow: 20px 25px 55px #223d2929;
   z-index: 2;
@@ -1132,7 +1133,8 @@ html.nh-marketing body {
   border-radius: 90px;
   margin-top: 29px;
   padding: 4px;
-  background: #e8eee3;
+  background: var(--redesign-selection);
+  color: var(--redesign-ink);
 }
 .nh-landing .time-toggle button {
   padding: 9px 16px;
@@ -1142,8 +1144,8 @@ html.nh-marketing body {
   font-weight: 650;
 }
 .nh-landing .time-toggle button[aria-pressed="true"] {
-  background: #2d5339;
-  color: white;
+  background: var(--redesign-accent);
+  color: var(--redesign-on-accent);
 }
 .nh-landing .closeout {
   padding: 95px 0 55px;

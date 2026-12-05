@@ -289,6 +289,14 @@
 }
 .auth-panel h1 { font-size: clamp(29px, 6vw, 42px); }
 .auth-panel :is(input, .btn) { min-height: 44px; }
+.auth-panel .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .auth-panel [role="alert"] { color: #a23b37; }
 .redesign-public-dark .auth-panel [role="alert"] { color: #f1a19b; }
 

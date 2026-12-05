@@ -80,6 +80,10 @@ select is(nuet_api.start_vocab('mixed',5,gen_random_uuid())#>>'{error,code}','QU
 set local "request.jwt.claims"='{"sub":"da000000-0000-4000-8000-000000000003","session_id":"da100000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}';
 select nuet_api.account_bootstrap(gen_random_uuid())->>'ok' as bootstrap_premium;
 select is(nuet_api.resume_vocab((current_setting('fixture.free2')::jsonb->>'id')::uuid)#>>'{error,code}','NOT_FOUND','Other accounts cannot read the Free session');
+select set_config('fixture.cards',(nuet_api.start_vocab('cards',5,gen_random_uuid())->'data')::text,true) is not null;
+select is(current_setting('fixture.cards')::jsonb->>'flow','recall','Premium Flashcards stays in recall mode');
+select is(nuet_api.finish_vocab((current_setting('fixture.cards')::jsonb->>'id')::uuid,gen_random_uuid())->>'ok',
+  'true','Premium can finish the cards-only session');
 select set_config('fixture.premium',(nuet_api.start_vocab('mixed',10,gen_random_uuid())->'data')::text,true) is not null;
 select is(current_setting('fixture.premium')::jsonb->>'flow','phased','Premium uses server-controlled two-phase flow');
 select is(current_setting('fixture.premium')::jsonb->>'phase','recall','Recall is issued first');

@@ -29,7 +29,8 @@ export function Dashboard({ name, navigate }: { name: string; navigate: (next: D
   return <>
     <div className="wrap study-desk">
       <div className="page-head">
-        <h1>{name ? "Welcome, " + name.split(/\s+/)[0] : "Dashboard"}</h1>
+        <h1>Dashboard</h1>
+        {name && <p className="muted">Welcome, {name.split(/\s+/)[0]}</p>}
       </div>
       <div className="study-desk-lead">
         <section className="card study-desk-feature stack">

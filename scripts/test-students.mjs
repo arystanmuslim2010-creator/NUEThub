@@ -22,7 +22,7 @@ async function enroll(fixture) {
 }
 
 async function authenticate(workspace, secret) {
-  await workspace.nav.getByRole("button", { name: "Settings" }).click();
+  await workspace.go("Settings");
   await workspace.button("Set up or verify authenticator").click();
   await workspace.page.getByLabel("Authenticator code").fill(otp(secret));
   await workspace.button("Verify").click();
@@ -30,7 +30,7 @@ async function authenticate(workspace, secret) {
 }
 
 async function openStudents(workspace) {
-  await workspace.nav.getByRole("button", { name: "Students" }).click();
+  await workspace.go("Students");
   await workspace.page.getByLabel("Support reason").fill(purpose);
   await workspace.page.getByLabel("Search by name or email").fill(student.email.toUpperCase());
 }
@@ -54,7 +54,7 @@ try {
   const adminSecret = await enroll(admin);
   const ownerSecret = await enroll(owner);
   const ownerPage = await workspacePage(browser, app, owner, 1440, 900);
-  await ownerPage.button("Admin ↗").click();
+  await ownerPage.button("Admin").click();
   await openStudents(ownerPage);
   await ownerPage.button("Find students").click();
   await ownerPage.page.getByText("Verify your admin session to open student support.").waitFor();
@@ -82,7 +82,7 @@ try {
   assert.deepEqual(record.progress, before);
 
   const adminPage = await workspacePage(browser, app, admin, 390, 900);
-  await adminPage.button("Admin ↗").click();
+  await adminPage.button("Admin").click();
   await authenticate(adminPage, adminSecret);
   await openStudents(adminPage);
   await adminPage.page.getByLabel("Plan", { exact: true }).selectOption("premium");

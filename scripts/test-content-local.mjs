@@ -93,19 +93,23 @@ async function workspace(account, width, height) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const btn = (name) => page.getByRole("button", { name, exact: true });
-  const nav = page.getByRole("navigation", { name: "Workspace" });
+  const shell = page.locator(".workspace-shell");
+  const nav = page.locator(width > 900 ? "#desktop-navigation" : "#drawer-navigation");
   async function login() {
     await page.goto(app + "/#workspace");
     const signIn = page.getByRole("heading", { name: "Sign in", exact: true });
-    await Promise.race([signIn.waitFor(), nav.waitFor()]);
+    await Promise.race([signIn.waitFor(), shell.waitFor()]);
     if (await signIn.isVisible()) {
       await page.getByLabel("Email", { exact: true }).fill(account.email);
       await page.getByLabel("Password", { exact: true }).fill(account.password);
       await btn("Sign in").click();
-      await nav.waitFor();
+      await shell.waitFor();
     }
   }
-  const openBank = () => nav.getByRole("button", { name: "Question Bank", exact: true }).click();
+  async function openBank() {
+    if (width <= 900) await btn("Menu").click();
+    await nav.getByRole("link", { name: "Question Bank", exact: true }).click();
+  }
   async function screenshot(name, suffix = "browser") {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Page overflow detected");
     assert.deepEqual(errors, [], "Page must run without JavaScript errors");
@@ -117,8 +121,8 @@ async function workspace(account, width, height) {
 
 try {
   const editor = await workspace(admin, 1440, 1000);
-  await editor.btn("Admin ↗").click();
-  assert.equal(await editor.nav.getByRole("button").count(), 8);
+  await editor.btn("Admin").click();
+  assert.equal(await editor.nav.locator("a").count(), 8);
   await editor.openBank();
   await editor.btn("Import CSV / JSON").click();
   await editor.page.getByLabel("CSV or JSON file").setInputFiles({
@@ -140,7 +144,7 @@ try {
   await unverifiedDialog.getByRole("button",{name:"Publish",exact:true}).click();
   await unverifiedDialog.getByText("Verify your admin session once to publish.", { exact: false }).waitFor();
   await unverifiedDialog.getByRole("button",{name:"Cancel",exact:true}).click();
-  await editor.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await editor.nav.getByRole("link",{name:"Settings",exact:true}).click();
   await editor.btn("Set up or verify authenticator").click();
   await editor.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await editor.btn("Verify").click();
@@ -160,7 +164,7 @@ try {
   await editor.screenshot("bank", "staff");
   await editor.context.close();
   const mobileEditor = await workspace(admin, 390, 844);
-  await mobileEditor.btn("Admin ↗").click();
+  await mobileEditor.btn("Admin").click();
   await mobileEditor.openBank();
   await mobileEditor.btn("New question").click();
   await mobileEditor.page.getByRole("dialog", { name: "Create question" }).waitFor();
@@ -172,8 +176,8 @@ try {
   await mobileEditor.context.close();
 
   const firstDevice = await workspace(learner, 1440, 1000);
-  assert.equal(await firstDevice.nav.getByRole("button").count(), 7);
-  assert.equal(await firstDevice.btn("Admin ↗").count(), 0);
+  assert.equal(await firstDevice.nav.locator("a").count(), 7);
+  assert.equal(await firstDevice.btn("Admin").count(), 0);
   await firstDevice.openBank();
   await firstDevice.page.getByRole("button", { name: "#" + questions[0].bank_number + " · Mathematics", exact: true }).waitFor();
   await firstDevice.screenshot("bank", "learner");
