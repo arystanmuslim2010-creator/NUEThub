@@ -95,8 +95,10 @@ try {
   await desktop.button("Start session").click();
   await desktop.page.getByRole("heading",{name:"Flashcards",level:1,exact:true}).waitFor();
   const opacity=await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity);
+  assert.equal(await desktop.button("Known").count(),0);
+  assert.equal(await desktop.button("Still learning").count(),0);
   await desktop.button("Show meaning").click();
-  await desktop.button("Word meaning").waitFor();
+  await desktop.page.locator('.vocab-card[data-revealed="true"]').waitFor();
   assert.equal(await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity),opacity);
   await desktop.button("Known").click();
   await desktop.page.getByText(/5-minute session · 2 of 2/).waitFor();
