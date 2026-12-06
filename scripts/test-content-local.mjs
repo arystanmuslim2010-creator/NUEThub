@@ -1,58 +1,10 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { createRequire } from "node:module";
-import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { promisify } from "node:util";
-import { createClient } from "@supabase/supabase-js";
+import { browserQa, localApi, localQa, otp, rpcData as data } from "./local-qa.mjs";
 
 const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55174";
 assert.equal(new URL(app).hostname, "127.0.0.1");
-const api = "http://127.0.0.1:55421";
-const publicKey = process.env.NUETHUB_TEST_PUBLISHABLE_KEY;
-const workerKey = process.env.NUETHUB_TEST_SECRET_KEY;
-assert(publicKey?.startsWith("sb_publishable_") && workerKey, "Use test keys for the local NUEThub stack");
-const docker = promisify(execFile);
-const { stdout: port } = await docker("docker", ["--context","desktop-linux","port","supabase_db_nuethub-local","5432/tcp"]);
-assert.match(port, /:55422\b/, "This test is restricted to the local NUEThub database");
-async function sql(query) {
-  const result = await docker("docker", ["--context","desktop-linux","exec","supabase_db_nuethub-local","psql",
-    "-X","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-Atqc",query]);
-  return result.stdout.trim();
-}
-const options = { db: { schema: "nuet_api" }, auth: { persistSession: false, autoRefreshToken: false } };
-const worker = createClient(api, workerKey, options);
-function data(result) {
-  assert.equal(result.error, null, "RPC transport must succeed");
-  assert.equal(result.data?.ok, true, result.data?.error?.code ?? "RPC must succeed");
-  return result.data.data;
-}
-async function makeAccount(role) {
-  const email = "nuethub-content-local-" + crypto.randomUUID() + "@example.com";
-  const password = crypto.randomUUID() + "Aa!";
-  const result = await worker.auth.admin.createUser({ email, password, email_confirm: true });
-  assert(!result.error, "Could not create the synthetic account");
-  const client = createClient(api, publicKey, options);
-  assert(!(await client.auth.signInWithPassword({ email, password })).error);
-  const account = data(await client.rpc("account_bootstrap", { request_id: crypto.randomUUID() }));
-  if (role !== "student") await sql("insert into nuet_private.user_roles(account_id,role) values ('" + account.id + "','" + role + "')");
-  return { id: account.id, email, password, client };
-}
-function otp(secret) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let buffer = 0;
-  let bits = 0;
-  const key = [];
-  for (const character of secret.replace(/=+$/, "").toUpperCase()) {
-    buffer = (buffer << 5) | alphabet.indexOf(character);
-    bits += 5;
-    if (bits >= 8) { bits -= 8; key.push((buffer >>> bits) & 255); }
-  }
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const digest = createHmac("sha1", Buffer.from(key)).update(counter).digest();
-  return ((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1e6).toString().padStart(6,"0");
-}
+const { makeAccount, sql } = await localQa();
 const [admin, learner, premium] = await Promise.all([makeAccount("admin"), makeAccount("student"), makeAccount("student")]);
 const factor = await admin.client.auth.mfa.enroll({ factorType: "totp" });
 assert(!factor.error, "Local synthetic authenticator enrollment failed");
@@ -77,15 +29,10 @@ const rows = prompts.map((prompt, index) => ({
     source: "Local integration fixture", license: "Synthetic test", rights_confirmed: true, access_tier: index === 2 ? "premium" : "free" },
 }));
 
-const localRequire = createRequire(import.meta.url);
-const { chromium } = localRequire(process.env.NUETHUB_PLAYWRIGHT_MODULE ?? process.env.USERPROFILE + "/node_modules/playwright-core");
-const browser = await chromium.launch({
-  executablePath: process.env.NUETHUB_CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  headless: true,
-});
+const browser = await browserQa();
 const output = "coverage/m2";
 await mkdir(output, { recursive: true });
-const savedEvidence = { target: api, browser: browser.version(), viewports: [], apiConcurrency: false };
+const savedEvidence = { target: localApi, browser: browser.version(), viewports: [], apiConcurrency: false };
 const workspaces = [];
 async function workspace(account, width, height) {
   const context = await browser.newContext({ viewport: { width, height } });

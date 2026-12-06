@@ -70,9 +70,13 @@ export type Database = {
                            },
 "admin_get_student": { Args: { target_account_id: string; purpose: string }; Returns: Json };
 "admin_access_policy": { Args: Record<string, never>; Returns: Json };
+"admin_editorial_audit_page": { Args: { category?: string; before_id?: string }; Returns: Json };
+"admin_discard_restored_bank_draft": { Args: { question_id: string; expected_revision: number; reason: string; request_id: string }; Returns: Json };
+"admin_publish_free_policy": { Args: { expected_version: number; allowances: Json; reason: string; request_id: string }; Returns: Json };
 "admin_student_summary": { Args: Record<string, never>; Returns: Json };
 "admin_content_activity": { Args: Record<string, never>; Returns: Json };
 "admin_catalog_archive": { Args: { collection: string; search?: string; after_id?: string }; Returns: Json };
+"admin_change_archive_draft": { Args: { collection: string; item_id: string; expected_revision: number; operation: string; reason: string; request_id: string }; Returns: Json };
 "dodo_my_billing": { Args: Record<string, never>; Returns: Json };
 "dodo_admin_billing": { Args: { target: string; purpose: string }; Returns: Json };
 "dodo_webhook_failures": { Args: Record<string, never>; Returns: Json };

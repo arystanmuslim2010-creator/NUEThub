@@ -16,6 +16,7 @@ import {
 import { prepareAuthenticator, verifyAuthenticator } from "../services/supabase/mfa";
 import { QuestionDraftEditor } from "./QuestionDraftEditor";
 import { WorkshopIcon } from "../components/WorkshopIcon";
+import { rpc } from "../services/supabase/rpc";
 
 type DraftSnapshot = Awaited<ReturnType<typeof getEditorialDraft>>;
 type Report = Awaited<ReturnType<typeof getEditorialReports>>[number];
@@ -25,6 +26,7 @@ type Panel =
   | { kind: "import" }
   | { kind: "topic" }
   | { kind: "change"; row: EditorialQuestion; action: QuestionAction }
+  | { kind: "discardRestored"; row: EditorialQuestion }
   | { kind: "correction"; saved: DraftSnapshot; revisionId: string }
   | { kind: "report"; report: Report };
 const bank: QuestionScope = { owner_kind: "bank" };
@@ -249,8 +251,10 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
                           open({ kind: "edit", id: row.id, saved: await getEditorialDraft(row.id) })), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.draftRevisionId && row.status !== "withdrawn" &&
                         btn("Publish", () => open({ kind: "change", row, action: "publish" }), "primary smallbtn", { disabled: blocked })}
-                      {publisher && row.status === "archived" &&
+                      {publisher && row.status === "archived" && !row.draftRevisionId &&
                         btn("Restore draft", () => open({ kind: "change", row, action: "restore" }), "outline smallbtn", { disabled: blocked })}
+                      {publisher && archive && row.status === "archived" && row.draftRevisionId &&
+                        btn("Discard restored draft", () => open({ kind: "discardRestored", row }), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.status !== "archived" && row.status !== "withdrawn" &&
                         btn("Archive", () => open({ kind: "change", row, action: "archive" }), "danger smallbtn", { disabled: blocked })}
                     </div></td>
@@ -355,6 +359,25 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
           </>}
         </div>}
         {status}<div>{btn("Cancel", close, "outline", { disabled: busy })}</div>
+      </WorkspaceDialog>}
+      {panel?.kind === "discardRestored" && <WorkspaceDialog title="Discard restored draft?" onClose={close} busy={busy}>
+        <p>Question #{panel.row.number}. The archived version and learner history will remain available.</p>
+        <form className="stack" onSubmit={(event) => {
+          event.preventDefault();
+          const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+          const args = { question_id: panel.row.id, expected_revision: panel.row.revision, reason };
+          run(async () => {
+            await rpc("admin_discard_restored_bank_draft", { ...args, request_id: key(args) });
+            saved("The question was returned to the archive.");
+          });
+        }}>
+          <label className="field">Reason for discarding<textarea name="reason" required minLength={6} maxLength={500} /></label>
+          <div className="row wraprow">
+            {btn("Cancel", close, "outline", { type: "button", disabled: busy })}
+            {btn("Discard draft", undefined, "primary", { type: "submit", disabled: busy })}
+          </div>
+        </form>
+        {status}
       </WorkspaceDialog>}
       {panel?.kind === "report" && <WorkspaceDialog title="Moderate report" busy={busy} onClose={close}>
         <p>{panel.report.detail}</p>

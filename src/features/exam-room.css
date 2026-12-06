@@ -1,0 +1,99 @@
+/* Exam room and Result from reference-source/workshop/mock/style.css. */
+.exam-interior {
+  --bg: var(--page);
+  --fg: var(--ink);
+  --panel: var(--redesign-panel);
+  --soft-fill: color-mix(in srgb, var(--panel) 72%, var(--bg));
+  --selection: var(--redesign-selection);
+  --accent: var(--primary);
+}
+.exam-interior .exam-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 0 18px; flex-wrap: wrap; }
+.exam-interior .exam-head h1 { font-size: 21px; font-weight: 500; margin: 0 0 4px; letter-spacing: -.035em; }
+.exam-interior .exam-head p { color: var(--muted); font-size: 13px; margin: 0; }
+.exam-interior .exam-clock { display: flex; gap: 12px; align-items: center; }
+.exam-interior .exam-clock .timer-value { font-size: 34px; font-weight: 500; letter-spacing: -.065em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.exam-interior .timer-value[data-low=true] { color: var(--danger); }
+.exam-interior .exam-clock small { color: var(--muted); font-size: 11px; display: block; }
+.exam-interior .exam-room { display: grid; grid-template-columns: minmax(0,1fr) 245px; gap: 35px; align-items: start; }
+.exam-interior .exam-room .quiz-sheet { padding: 8px 0; min-width: 0; }
+.exam-interior .quiz-count { font-size: 13px; color: var(--muted); }
+.exam-interior .quiz-question { font-size: clamp(22px,2.45vw,31px); margin: 18px 0 24px; }
+.exam-interior .answer-option { min-height: 62px; border-radius: 15px; }
+.exam-interior .exam-tools { display: flex; gap: 18px; flex-wrap: wrap; margin: 13px 0 23px; align-items: center; }
+.exam-interior .exam-tools button { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; padding: 8px 0; background: transparent; }
+.exam-interior .exam-tools button[aria-pressed=true] { color: var(--accent); }
+.exam-interior .exam-tools button:disabled { opacity: .5; }
+.exam-interior .exam-progress { background: var(--soft-fill); border-radius: 23px; padding: 20px; position: sticky; top: 90px; }
+.exam-interior .exam-progress h2 { font-size: 16px; font-weight: 500; margin: 0 0 14px; }
+.exam-interior .exam-progress p { font-size: 12px; color: var(--muted); margin: 11px 0 17px; }
+.exam-interior .exam-number-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
+.exam-interior .exam-number-grid button, .exam-interior .mock-review-grid button {
+  position: relative; display: grid; place-items: center; min-height: 36px; border: 0; border-radius: 10px; padding: 0;
+  background: var(--bg); color: var(--fg); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.exam-interior .exam-number-grid button[data-answered=true] { background: var(--selection); font-weight: 500; }
+.exam-interior .exam-number-grid button[data-current=true], .exam-interior .mock-review-grid button[aria-current=step] {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+.exam-interior .exam-number-grid button[data-flagged=true]::after, .exam-interior .mock-review-grid button span {
+  position: absolute; right: 3px; top: 1px; font-size: 8px; color: var(--accent);
+}
+.exam-interior .exam-number-grid button[data-flagged=true]::after { content: "◆"; }
+.exam-interior .exam-mini-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; color: var(--muted); margin-top: 13px; }
+.exam-interior .exam-progress .primary { margin-top: 13px; width: 100%; font-size: 12px; }
+.exam-interior .exam-advance { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 21px; }
+.exam-interior .exam-advance > button { min-width: 105px; }
+.exam-interior .between-surface { max-width: 800px; background: var(--panel); padding: 36px 40px; border-radius: 34px; }
+.exam-interior .between-surface h1 { font-size: clamp(30px,4.3vw,55px); font-weight: 500; letter-spacing: -.055em; line-height: 1.1; margin: 0 0 17px; }
+.exam-interior .between-surface p { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.exam-interior .between-surface .timer-value { font-size: 65px; line-height: 1.1; letter-spacing: -.065em; font-variant-numeric: tabular-nums; margin: 20px 0; }
+.exam-interior .between-surface .primary { margin-top: 20px; }
+.exam-interior .btn.primary { background: var(--redesign-gold); color: #191409; }
+.exam-review .exam-review-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.exam-review .mock-result-lead { position: relative; isolation: isolate; overflow: hidden; border-radius: 34px; background: var(--panel); padding: 30px 36px; }
+.exam-review .mock-feature-art { position: absolute; inset: 0 0 0 auto; width: 53%; mask-image: linear-gradient(90deg,transparent,black 40%); pointer-events: none; z-index: -1; }
+.exam-review .mock-result-lead h2 { margin: 0; font-size: clamp(26px,3.8vw,48px); font-weight: 500; letter-spacing: -.045em; }
+.exam-review .result-number { margin: 15px 0 12px; font-size: clamp(45px,7vw,85px); letter-spacing: -.06em; line-height: 1; }
+.exam-review .result-number small { font-size: .43em; color: var(--muted); }
+.exam-review .mock-result-lead p { color: var(--muted); margin: 0; font-size: 14px; }
+.exam-review .result-actions { margin-top: 18px; }
+.exam-review .mock-result-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 30px; padding: 28px 5px; }
+.exam-review .mock-result-sections h3 { font-size: 16px; font-weight: 500; margin: 0 0 12px; }
+.exam-review .mock-score { font-size: 35px; font-weight: 500; letter-spacing: -.045em; margin-bottom: 8px; }
+.exam-review .mock-score small { font-size: 16px; color: var(--muted); letter-spacing: 0; }
+.exam-review .mock-result-sections p { font-size: 12px; color: var(--muted); margin: 9px 0 0; }
+.exam-review .mock-review-head { display: flex; align-items: center; justify-content: space-between; gap: 13px; flex-wrap: wrap; margin-bottom: 18px; }
+.exam-review .mock-review-head h2 { font-size: 20px; font-weight: 500; letter-spacing: -.025em; margin: 0; }
+.exam-review .mock-review-head select { border: 0; background: var(--soft-fill); color: var(--fg); border-radius: 12px; min-height: 43px; padding: 10px 14px; font-size: 13px; max-width: 100%; }
+.exam-review .mock-review-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(43px,1fr)); gap: 6px; margin-bottom: 20px; }
+.exam-review .mock-review-grid button { height: 44px; min-width: 0; background: var(--soft-fill); }
+.exam-review .mock-review-grid button[data-status=first_correct] { background: color-mix(in srgb,#48795b 23%,var(--panel)); }
+.exam-review .mock-review-grid button[data-status=incorrect] { background: color-mix(in srgb,#ad594d 23%,var(--panel)); }
+.exam-review .mock-review-detail { max-width: 850px; margin-bottom: 30px; }
+@media(max-width:900px) {
+  .exam-interior .exam-room { grid-template-columns: minmax(0,1fr) 205px; gap: 22px; }
+  .exam-interior .exam-progress { padding: 15px; }
+}
+@media(max-width:720px) {
+  .exam-interior .exam-head { gap: 8px; padding-bottom: 13px; }
+  .exam-interior .exam-head h1 { font-size: 16px; }
+  .exam-interior .exam-head p { font-size: 11px; }
+  .exam-interior .exam-clock { gap: 8px; }
+  .exam-interior .exam-clock .timer-value { font-size: 28px; }
+  .exam-interior .exam-room { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .exam-interior .exam-progress { position: static; grid-row: 1; border-radius: 19px; padding: 14px; }
+  .exam-interior .exam-number-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; }
+  .exam-interior .exam-number-grid button { min-height: 35px; font-size: 10px; }
+  .exam-interior .exam-progress p { margin: 9px 0 5px; }
+  .exam-interior .exam-progress .primary { width: fit-content; margin-top: 9px; }
+  .exam-interior .exam-tools { gap: 14px; margin: 9px 0 12px; }
+  .exam-interior .answer-option { font-size: 14px; min-height: 56px; }
+  .exam-interior .between-surface { padding: 25px 21px; border-radius: 25px; }
+  .exam-interior .between-surface h1 { font-size: 36px; }
+  .exam-review .mock-result-lead { padding: 23px 20px; border-radius: 25px; }
+  .exam-review .mock-result-sections { gap: 14px; padding: 22px 0; }
+  .exam-review .mock-result-sections h3 { font-size: 13px; }
+  .exam-review .mock-score { font-size: 30px; }
+  .exam-review .mock-review-grid { grid-template-columns: repeat(auto-fill,minmax(36px,1fr)); }
+  .exam-review .mock-review-grid button { height: 40px; }
+}

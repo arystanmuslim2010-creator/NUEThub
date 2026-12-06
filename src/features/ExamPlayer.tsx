@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuestionContent } from "../components/QuestionContent";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
+import { DiamondField } from "../landing/DiamondField";
 import { bar, btn, header, icon, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { examQuestionAssetUrl } from "../services/supabase/content";
 import { abandonExam, finalizeExam, jumpExam, readExamResult, readExamReview, resumeExam, saveExamChoice,
   saveExamFlag, startNextExamSection, submitExamSection, type ExamFilter, type ExamItem, type ExamSnapshot } from "../services/supabase/exam";
+import "./exam-room.css";
 
 function displayTime(seconds: number) {
   const mins = Math.floor(seconds / 60);
@@ -134,42 +136,40 @@ export function ExamPlayer({ initial, onBack }: { initial: ExamSnapshot; onBack:
       <p className="notice" role="status">Waiting for the server to confirm the section state.</p>}
   </div>;
 
-  if (exam.status === "completed") return <ExamResultView id={exam.id} onBack={onBack} />;
+  if (exam.status === "completed") return <ExamResultView id={exam.id} title={exam.title} onBack={onBack} />;
   if (exam.status === "abandoned" || exam.status === "revoked") return <div className="wrap">
     {header("Mock Tests",exam.title,"This attempt is " + exam.status + ".")}
     {btn("Return to Mock Tests",onBack,"outline")}
   </div>;
 
   return (
-    <div className="wrap">
+    <div className="wrap exam-interior">
       {exam.status === "between" ? <>
-        {header("Section complete","Ready for the next section?","The completed section is locked.",
-          <span className={"timer" + (seconds < 60 ? " urgent" : "")}>{displayTime(seconds)}</span>)}
         {notices}
-        <div className="card" style={{ maxWidth: "720px" }}>
-          <div className="iconbox blue">{icon("check",25)}</div>
-          <h2 style={{ margin: "15px 0" }}>{exam.upcoming?.title ?? "Next section"}</h2>
-          {exam.upcoming && <p className="muted">{exam.upcoming.count} questions · {exam.upcoming.durationSeconds / 60} minutes</p>}
-          <p className="muted">The next section starts automatically when the break ends.</p>
-          <div className="line" />
+        <div className="between-surface">
+          <h1>Section complete.</h1>
+          {exam.upcoming && <p>Next: {exam.upcoming.title} · {exam.upcoming.count} questions · {exam.upcoming.durationSeconds / 60} minutes.</p>}
+          <p>The next section starts automatically when the break ends.</p>
+          <div role="timer" className="timer-value" data-low={seconds < 60}>{displayTime(seconds)}</div>
           {btn(<>Start next section {icon("arrow",15)}</>,() => change("next"),"primary",{ disabled: blocked })}
         </div>
       </> : section ? <>
-        {header("Timed exam · section " + (section.position + 1) + " of " + exam.sectionCount,section.title,exam.title,
-          <div className="row wraprow"><span className={"timer" + (seconds < 300 ? " urgent" : "")} id="examTimer">
-            {displayTime(seconds)}</span>
-            {btn("Submit section",() => setConfirm("section"),"outline",{ disabled: blocked })}</div>)}
+        <header className="exam-head">
+          <div><h1>{section.title}</h1><p>Section {section.position + 1} of {exam.sectionCount} · {exam.title}</p></div>
+          <div className="exam-clock"><div><span className="timer-value" role="timer" id="examTimer" data-low={seconds < 300}>
+            {displayTime(seconds)}</span><small>Time remaining</small></div>
+            {btn("Save & exit",onBack,"outline",{ disabled: busy || Boolean(pendingChoice) })}</div>
+        </header>
         {notices}
-        <div className="main-split">
-          <div className="card" aria-busy={busy}>
-            <div className="row between wraprow">{tag("Question " + (section.index + 1) + " of " + section.items.length)}
-              {btn(<>{icon("flag",15)} {item.flagged ? "Marked" : "Mark for review"}</>,flag,"outline smallbtn",{ disabled: blocked })}</div>
+        <div className="exam-room">
+          <div className="quiz-sheet" aria-busy={busy}>
+            <p className="quiz-count">Question {section.index + 1} of {section.items.length}</p>
             {item.question ? <>
-              <div className="question"><QuestionContent blocks={item.question.prompt} loadAsset={loadPrompt} /></div>
+              <div className="question quiz-question"><QuestionContent blocks={item.question.prompt} loadAsset={loadPrompt} /></div>
               <div className="answers">
                 {item.question.options.map((option,index) => {
                   const selected = (pendingChoice?.id === item.id ? pendingChoice.choice : item.choice) === option.id;
-                  return <button key={option.id} className={"answer " + (selected ? "selected" : "")} disabled={blocked}
+                  return <button key={option.id} className={"answer answer-option " + (selected ? "selected" : "")} disabled={blocked}
                     aria-pressed={selected} onClick={() => choose(option.id)}>
                     <span className="letter">{String.fromCharCode(65 + index)}</span>
                     <span><QuestionContent blocks={option.content} loadAsset={loadOption} /></span>
@@ -177,32 +177,35 @@ export function ExamPlayer({ initial, onBack }: { initial: ExamSnapshot; onBack:
                 })}
               </div>
             </> : <p className="notice">This question is unavailable.</p>}
-            <div className="line" />
-            <div className="row between wraprow">
-              {btn("Previous",() => navigate(section.index-1),"outline",{ disabled: blocked || section.index === 0 })}
-              <button className="textbtn" disabled={blocked || item.choice === null} onClick={() => choose(null)}>Clear answer</button>
+            <div className="exam-tools">
+              <button aria-pressed={item.flagged} disabled={blocked} onClick={flag}>{icon("flag",15)} {item.flagged ? "Marked" : "Mark for review"}</button>
+              <button disabled={blocked || item.choice === null} onClick={() => choose(null)}>{icon("x",15)} Clear answer</button>
+            </div>
+            <div className="exam-advance">
+              {btn("← Previous",() => navigate(section.index-1),"outline",{ disabled: blocked || section.index === 0 })}
               {section.index === section.items.length-1
-                ? btn("Submit section",() => setConfirm("section"),"primary",{ disabled: blocked })
-                : btn(<>Next {icon("arrow",13)}</>,() => navigate(section.index+1),"primary",{ disabled: blocked })}
+                ? btn("Submit section",() => setConfirm("section"),"outline",{ disabled: blocked })
+                : btn(<>Next question {icon("arrow",13)}</>,() => navigate(section.index+1),"primary",{ disabled: blocked })}
             </div>
           </div>
-          <div className="stack">
-            <div className="card">
-              <div className="row between"><h3>Question navigator</h3>
-                {tag(section.items.filter((entry) => entry.choice !== null).length + " / " + section.items.length)}</div>
-              <div style={{ margin: "14px 0" }}>{bar(section.items.filter((entry) => entry.choice !== null).length / section.items.length * 100)}</div>
-              <div className="palette">
-                {section.items.map((entry,index) => <button key={entry.id} disabled={blocked}
-                  aria-label={"Question " + (index+1)} aria-current={index === section.index ? "step" : undefined}
-                  className={"qnum " + (index === section.index ? "current " : entry.choice !== null ? "answered " : "") +
-                    (entry.flagged ? "flagged" : "")} onClick={() => navigate(index)}>{index+1}</button>)}
-              </div>
+          <aside className="exam-progress">
+            <h2>Questions</h2>
+            <div className="exam-number-grid">
+              {section.items.map((entry,index) => <button key={entry.id} disabled={blocked}
+                aria-label={"Question " + (index+1) + (entry.choice !== null ? ", answered" : "") + (entry.flagged ? ", marked" : "")}
+                aria-current={index === section.index ? "step" : undefined}
+                data-current={index === section.index} data-answered={entry.choice !== null} data-flagged={entry.flagged}
+                onClick={() => navigate(index)}>{index+1}</button>)}
             </div>
-          </div>
+            <div className="exam-mini-legend"><span>● Answered</span><span>◆ Marked</span></div>
+            <p>{section.items.filter((entry) => entry.choice !== null).length} / {section.items.length} answered</p>
+            {bar(section.items.filter((entry) => entry.choice !== null).length / section.items.length * 100)}
+            {btn("Submit section",() => setConfirm("section"),"primary",{ disabled: blocked })}
+          </aside>
         </div>
       </> : <>{header("Timed exam",exam.title,"")}{notices}</>}
       <div className="section row wraprow">
-        {btn("Return to Mock Tests",onBack,"outline",{ disabled: busy || Boolean(pendingChoice) })}
+        {!section && btn("Return to Mock Tests",onBack,"outline",{ disabled: busy || Boolean(pendingChoice) })}
         {btn("Finish entire test",() => setConfirm("finalize"),"outline",{ disabled: blocked })}
         {btn("Abandon test",() => setConfirm("abandon"),"danger",{ disabled: blocked })}
       </div>
@@ -228,7 +231,7 @@ function ReviewQuestion({ attemptId,item }: {
     examQuestionAssetUrl(asset,attemptId,item.id,"option",signal),[attemptId,item.id]);
   const loadExplanation = useCallback((asset: string,signal: AbortSignal) =>
     examQuestionAssetUrl(asset,attemptId,item.id,"explanation",signal),[attemptId,item.id]);
-  return <article className="card stack">
+  return <article className="mock-review-detail stack">
     <div className="row wraprow">{tag(item.title)}
       {tag(item.choice === null ? "Unanswered" : item.correct ? "Correct" : "Incorrect",item.correct ? "good" : "bad")}
       {item.flagged && tag("Flagged")}</div>
@@ -245,49 +248,66 @@ function ReviewQuestion({ attemptId,item }: {
   </article>;
 }
 
-function ExamResultView({ id,onBack }: { id: string; onBack: () => void }) {
+function ExamResultView({ id,title,onBack }: { id: string; title: string; onBack: () => void }) {
   const [result,setResult] = useState<Awaited<ReturnType<typeof readExamResult>>>(null);
   const [review,setReview] = useState<Awaited<ReturnType<typeof readExamReview>>>(null);
   const [filter,setFilter] = useState<ExamFilter>("all");
-  const [cursor,setCursor] = useState<number>(null);
+  const [section,setSection] = useState("");
+  const [selection,setSelection] = useState<string | null>(null);
   const [error,setError] = useState("");
   const [reload,setReload] = useState(0);
   useEffect(() => {
     const operation = new AbortController();
-    Promise.all([readExamResult(id,operation.signal),readExamReview(id,filter,cursor ?? undefined,operation.signal)])
+    Promise.all([readExamResult(id,operation.signal),readExamReview(id,"all",undefined,operation.signal,60)])
       .then(([score,page]) => { if (!operation.signal.aborted) { setResult(score); setReview(page); } })
       .catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); });
     return () => operation.abort();
-  },[id,filter,cursor,reload]);
-  return <div className="wrap">
-    {header("Mock test complete","Your results","Review your raw scores and answers.",
-      btn("Return to Mock Tests",onBack,"outline"))}
+  },[id,reload]);
+  const selectedSection = section || result?.sections[0]?.title;
+  const filtered = (review?.items ?? []).filter((item) => item.title === selectedSection).map((item, index) => ({ item, index }))
+    .filter(({ item }) => filter === "all" || filter === "wrong" && item.choice !== null && !item.correct ||
+      filter === "flagged" && item.flagged || filter === "skipped" && item.choice === null);
+  const selected = filtered.find(({ item }) => item.id === selection)?.item ?? filtered[0]?.item;
+  return <div className="wrap exam-interior exam-review">
+    <h1 className="exam-review-title">Your results</h1>
     {error && <p className="notice" role="alert">{error} {btn("Reload",() => { setError(""); setReload((key) => key+1); },"outline smallbtn")}</p>}
     {!result && !error && <p role="status">Loading results…</p>}
     {result && <>
-      <div className="card">
-        <div className="eyebrow">RAW TEST RESULT</div>
-        <div className="metric" style={{ fontSize: "58px" }}>{result.correct} <small>/ {result.total}</small></div>
-        {bar(result.correct / result.total * 100,true)}
-        <p className="muted" style={{ margin: "20px 0" }}>{result.answered} answered · {result.skipped} unanswered</p>
+      <div className="mock-result-lead">
+        <div className="mock-feature-art" aria-hidden="true"><DiamondField still /></div>
+        <h2>{title}</h2>
+        <div className="result-number">{result.correct} <small>/ {result.total}</small></div>
+        <p>{result.answered} answered · {result.skipped} unanswered</p><p>Raw score</p>
+        <div className="result-actions">{btn("Return to Mock Tests",onBack,"primary")}</div>
       </div>
-      <div className="section grid2">{result.sections.map((section) => <div className="card" key={section.title}>
-        <div className="label">{section.title}</div>
-        <div className="metric">{section.correct} <small>/ {section.total}</small></div>
-        <p className="muted small">{section.answered} answered · {section.skipped} unanswered</p>
+      <div className="mock-result-sections">{result.sections.map((section) => <div key={section.title}>
+        <h3>{section.title}</h3>
+        <div className="mock-score">{section.correct} <small>/ {section.total}</small></div>
+        {bar(section.correct / section.total * 100,true)}
+        <p>{section.answered} answered · {section.skipped} unanswered</p>
       </div>)}</div>
-      <div className="section stack">
-        <h2>Answer review</h2>
-        <div className="chips">{([["all","All"],["wrong","Incorrect"],["flagged","Flagged"],["skipped","Unanswered"]] as const)
-          .map(([value,label]) => <button key={value} className={"chip " + (filter === value ? "active" : "")}
-            onClick={() => { if (filter !== value) { setReview(null);setCursor(null);setFilter(value); } }}>{label}</button>)}</div>
-        {review ? review.items.length ? review.items.map((item) => <ReviewQuestion key={item.id} attemptId={id} item={item} />) :
-          <p className="empty">No questions match this filter.</p> : <p role="status">Loading answers…</p>}
-        <div className="row wraprow">
-          {cursor !== null && btn("First page",() => { setReview(null);setCursor(null); },"outline")}
-          {review?.next != null && btn("Next page",() => { setCursor(review.next);setReview(null); },"outline")}
+      <section>
+        <div className="mock-review-head"><h2>Review answers</h2>
+          <div className="row wraprow">
+            <select aria-label="Review section" value={selectedSection} onChange={(event) => {
+              setSection(event.target.value); setSelection(null);
+            }}>{result.sections.map(({ title }) => <option key={title} value={title}>{title}</option>)}</select>
+            <select aria-label="Review filter" value={filter} onChange={(event) => {
+              setFilter(event.target.value as ExamFilter); setSelection(null);
+            }}>
+              <option value="all">All questions</option><option value="wrong">Incorrect</option>
+              <option value="flagged">Flagged</option><option value="skipped">Unanswered</option>
+            </select>
+          </div>
         </div>
-      </div>
+        <div className="mock-review-grid">{filtered.map(({ item, index }) => <button key={item.id}
+          data-status={item.correct ? "first_correct" : item.choice === null ? "unseen" : "incorrect"}
+          aria-current={item.id === selected?.id ? "step" : undefined}
+          aria-label={"Question " + (index + 1) + (item.flagged ? ", flagged" : "")}
+          onClick={() => setSelection(item.id)}>{index + 1}{item.flagged && <span aria-hidden="true">◆</span>}</button>)}</div>
+        {selected ? <ReviewQuestion key={selected.id} attemptId={id} item={selected} /> :
+          review ? <p className="empty">No questions match this filter.</p> : <p role="status">Loading answers…</p>}
+      </section>
     </>}
   </div>;
 }

@@ -5,6 +5,8 @@ import { act } from "react";
 import { Landing } from "../src/landing/Landing";
 import { Root as AppRoot } from "../src/app/Root";
 
+vi.mock("../src/services/supabase/client", () => ({ supabase: null }));
+
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

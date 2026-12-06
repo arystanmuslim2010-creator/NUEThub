@@ -148,7 +148,8 @@ export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolea
     </div>
     {panel && <WorkspaceDialog title={panel === "edit" ? record ? "Edit vocabulary word" : "New vocabulary word" :
       panel === "preview" ? "Staff vocabulary preview" : panel === "import" ? "Import vocabulary" :
-        panel === "publish" ? "Publish vocabulary word" : "Archive vocabulary word"} onClose={close} busy={busy}>
+        panel === "publish" ? "Publish vocabulary word" : "Archive vocabulary word"}
+      className={panel === "edit" ? "ad-editor-dialog" : undefined} onClose={close} busy={busy}>
       {panel === "edit" && <WordForm draft={record?.draft} topics={taxonomy?.topics ?? []} busy={busy}
         onDirty={() => setDirty(true)} onSave={(draft) => run(async () => {
           await saveEditorialWord(draft, record?.revision ?? 0, id(["save", record?.id, record?.revision, draft]), record?.id);
@@ -236,7 +237,7 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
     ["term", "Word", 100], ["translation", "Translation", 500], ["definition", "Definition", 1000],
     ["source", "Source", 500], ["license", "License", 200],
   ] as const;
-  return <form className="stack" onChange={onDirty} onSubmit={(event) => {
+  return <form className="ad-editor-layout" onChange={onDirty} onSubmit={(event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const examples = String(data.get("examples")).split("\n").map((line) => line.trim()).filter(Boolean)
@@ -245,30 +246,18 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
       level: String(data.get("level")), access_tier: String(data.get("access")), topic_id: String(data.get("topic")) || null,
       rights_confirmed: data.has("rights"), contexts });
   }}>
-    {fields.map(([key, label, max]) => <label className="field" key={key}>{label}
+    <section className="ad-surface ad-question-content stack">
+    <h3>Flashcard</h3>
+    {fields.slice(0,3).map(([key, label, max]) => <label className="field" key={key}>{label}
       <input name={key} defaultValue={String(draft[key] ?? "")} maxLength={max} required />
     </label>)}
     <label className="field">Examples<textarea name="examples" defaultValue={plainText(draft.examples)} required /></label>
-    <div className="grid2">
-      <label className="field">Level<select name="level" defaultValue={String(draft.level ?? "medium")}>
-        <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
-      </select></label>
-      <label className="field">Access<select name="access" defaultValue={String(draft.access_tier ?? "premium")}>
-        <option value="free">Free</option><option value="premium">Premium</option>
-      </select></label>
-    </div>
-    <label className="field">Topic<select name="topic" defaultValue={String(draft.topic_id ?? "")}>
-      <option value="">Unclassified</option>
-      {draft.topic_id && !topics.some((topic) => topic.id === draft.topic_id) &&
-        <option value={String(draft.topic_id)}>Existing topic</option>}
-      {topics.map((topic) => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
-    </select></label>
-    <label><input type="checkbox" name="rights" defaultChecked={draft.rights_confirmed === true} /> Rights confirmed for publication</label>
+    <h3>Context practice</h3>
     {contexts.map((value, index) => {
       const context = contentFields(value);
       const options = Array.isArray(context.options) ? context.options.map(contentFields) : [];
       const patch = (key: string, value: Json) => update(index, { ...context, [key]: value });
-      return <fieldset className="card stack" key={String(options[0]?.id ?? index)}>
+      return <fieldset className="ad-context stack" key={String(options[0]?.id ?? index)}>
         <legend>Context {index + 1}</legend>
         <ContextField label="Prompt" value={context.prompt_blocks} onChange={(blocks) => patch("prompt_blocks", blocks)} />
         {options.map((option, position) => <ContextField key={String(option.id)} label={"Option " + (position + 1)} value={option.blocks}
@@ -284,5 +273,29 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
     })}
     {contexts.length < 5 && btn("Add context", () => { onDirty(); setContexts((items) => [...items, emptyContext()]); }, "outline", { type: "button" })}
     {btn("Save draft", undefined, "primary", { type: "submit", disabled: busy })}
+    </section>
+    <aside className="ad-inspector stack">
+    <div className="ad-surface stack">
+      <h3>Classification</h3>
+      <label className="field">Level<select name="level" defaultValue={String(draft.level ?? "medium")}>
+        <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+      </select></label>
+      <label className="field">Access<select name="access" defaultValue={String(draft.access_tier ?? "premium")}>
+        <option value="free">Free</option><option value="premium">Premium</option>
+      </select></label>
+    <label className="field">Topic<select name="topic" defaultValue={String(draft.topic_id ?? "")}>
+      <option value="">Unclassified</option>
+      {draft.topic_id && !topics.some((topic) => topic.id === draft.topic_id) &&
+        <option value={String(draft.topic_id)}>Existing topic</option>}
+      {topics.map((topic) => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
+    </select></label>
+    </div>
+    <div className="ad-surface stack"><h3>Source &amp; permissions</h3>
+    {fields.slice(3).map(([key, label, max]) => <label className="field" key={key}>{label}
+      <input name={key} defaultValue={String(draft[key] ?? "")} maxLength={max} required />
+    </label>)}
+    <label><input type="checkbox" name="rights" defaultChecked={draft.rights_confirmed === true} /> Rights confirmed for publication</label>
+    </div>
+    </aside>
   </form>;
 }

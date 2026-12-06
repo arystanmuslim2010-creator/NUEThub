@@ -13,9 +13,18 @@
 | Admin Overview | AdminStudio, admin_content_overview, admin_content_activity, StaffBankWorkspace, admin_reports/admin_report_resolve | Глобальные counts, до 16 свежих черновиков с deep links, отчёты и до 20 разрешённых событий редакторского журнала после серверного MFA. pgTAP 015. |
 | Admin Bank / Archive | StaffBankWorkspace, QuestionDraftEditor, typed editorial/publication | Стабильные ID, права, private media, атомарный import draft, review/publish/archive, восстановление и аудит с прежними RPC. SQL 003–007. |
 | Admin Path / Mock / Vocabulary | StaffPathWorkspace, StaffMockWorkspace, StaffVocabulary | Свои владельцы вопросов, серверные наборы, черновики, валидация, версии. SQL 009–012. |
-| Admin Archive | AdminArchive, admin_catalog_archive и существующий Bank archive | Каталоги черновиков сохранены отдельно от опубликованных исторических ревизий. Чтение остальных семейств с пагинацией. Restore-as-draft работает через существующий Bank RPC. |
-| Admin Students / Settings | StaffStudents, AdminSettings, AdminSecurity, StaffBilling, admin_access_policy, typed studentSupport/mfa | Доступ ученика, состояние провайдера и эффективная версия политики читаются из соответствующих контрактов. MFA защищает план и привилегированные операции. SQL 002, 013–015. |
+| Admin Archive | AdminArchive, admin_catalog_archive, admin_change_archive_draft и существующий Bank review | Чтение с пагинацией, восстановление и отмена во всех семействах. Исторические ревизии отделены от рабочего черновика. |
+| Admin Students / Settings | StaffStudents, AdminSettings, AdminSecurity, StaffBilling, admin_access_policy, admin_publish_free_policy, typed studentSupport/mfa | Доступ ученика, состояние провайдера и версия политики читаются из соответствующих контрактов. Публикация тарифной политики требует роли владельца и MFA. SQL 002, 013–016. |
 
 Миграция `20261205090000_vocab_practice_filters.sql` добавляет два RPC для фильтрации Practice. Старый `start_vocab` сохраняет сигнатуру, идемпотентность и правила доступа. Отбор происходит до сортировки, квоты и формирования pinned-сессии. Новая колода Flashcards выполняет только recall, включая Premium. Миграция `20261205091000_analytics_daily_accuracy.sql` добавляет к дневному прогрессу число первых попыток и правильных первых попыток после дедупликации. Таблицы, RLS, существующие пины и checkout используют прежние контракты.
 
 `20261206090000_admin_student_summary.sql` добавляет агрегат total/Premium для Content Studio и Students. Тот же staff owner и проверка учётной записи, роли и MFA, что у Student Support. Сводка не включает поля профиля, идентификаторы, адреса, историю и детали платежей. Существующий поиск студентов и требование указать причину сохранены.
+
+## Recovery · версионирование и восстановление
+
+| Экран | Контракт | Защита и состояние |
+| --- | --- | --- |
+| Settings → Access & limits | `admin_access_policy`, `admin_publish_free_policy` | Проверка прав владельца, recent MFA, ожидаемая версия и request ID. Создание версии Free с прежними группами квот, сохранение Premium, договоров и выдач для ранее начатых сессий. |
+| Settings → Audit log | `admin_editorial_audit_page` | Доступ admin/owner и recent MFA. Пагинация по (время, ID), категории редакторского контента и конфигурации. Изменения лимитов возвращают безопасные числовые значения, причины доступны для разрешённых действий. |
+| Archive → Stage, Mock, Vocabulary | `admin_catalog_archive`, `admin_change_archive_draft` | Сохранение ссылки на архивную версию и дочерних привязок, копирование в новый черновик, revision check, MFA и аудит. Отмена снимает ссылку на рабочий черновик. |
+| Archive → Bank | `admin_review_publish`, `admin_restore`, `admin_discard_restored_bank_draft` | Существующее восстановление с review token. Отмена оставляет исходные номера, версии и историю. |

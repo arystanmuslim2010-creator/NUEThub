@@ -6,6 +6,7 @@ import { ApiError } from "../services/supabase/apiError";
 import { getVocabulary, getVocabularyPracticeCounts, listWords, openVocabulary, resumeVocabulary, updateVocabulary,
   vocabularyPracticeStates, type VocabularyAction, type VocabularyMinutes, type VocabularyMode,
   type VocabularyPracticeState, type VocabularySession } from "../services/supabase/vocabulary";
+import "./vocab-session.css";
 
 const message = (error: unknown) => error instanceof Error ? error.message : "Vocabulary could not be loaded.";
 const modes = [
@@ -189,27 +190,25 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
   const alert = error && <p role="alert">{error}</p>;
   if (session && session.status !== "open") {
     const result = session.result;
-    return <div className="wrap">
-      {header("Quick learning", session.status === "expired" ? "Session time is up" :
-        session.status === "revoked" ? "Session closed" : "Session complete", "")}
-      <div className="card" style={{ maxWidth: 700 }}>
+    return <div className="wrap vocab-interior">
+      <div className="vocab-result-surface">
+        <div className="vocab-card-art" aria-hidden="true"><DiamondField still /></div>
+        <h1>{session.status === "expired" ? "Session time is up" :
+          session.status === "revoked" ? "Session closed" : "Session complete"}</h1>
         <div className="grid2">
           {metric("Flashcards reviewed", result.recallReviewed, result.recallKnown + " recalled")}
           {session.flow !== "recall" && metric("Context accuracy", result.contextAnswered ? percent(result.contextCorrect, result.contextAnswered) + "%" : "—",
             result.contextCorrect + " / " + result.contextAnswered + " questions")}
         </div>
-        {result.outcomes.length > 0 && <div className="tablewrap">
-          <table><thead><tr><th>Word</th><th>Result</th></tr></thead>
-            <tbody>{result.outcomes.map((word, index) => <tr key={index}>
-              <td>{word.term}</td><td>{tag(word.status, word.status === "Known" || word.status === "Learned" ? "good" : "")}</td>
-            </tr>)}</tbody></table>
-        </div>}
-        <div className="line" />
         <p className="muted">Your acknowledged progress has been saved.</p>
         {result.nextDue && <p className="small muted">Next review {new Date(result.nextDue).toLocaleString()}</p>}
         {alert}
         {btn("Back to Vocabulary", back, "primary")}
       </div>
+      {result.outcomes.length > 0 && <ul className="vocab-result-list">{result.outcomes.map((word, index) =>
+        <li className="vocab-result-row" key={index}><strong>{word.term}</strong>
+          {tag(word.status, word.status === "Known" || word.status === "Learned" ? "good" : "")}
+        </li>)}</ul>}
     </div>;
   }
 
@@ -218,38 +217,39 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
     const showCard = session.flow === "legacy" ? session.mode !== "context" && item.known === null : session.phase === "recall";
     const disabled = busy || !online || seconds === 0;
     const next = () => act({ type: session.position + 1 >= session.items.length ? "finish" : "advance" });
-    return <div className="wrap">
-      {header(session.flow === "phased" ? (showCard ? "Study · 1 of 2" : "Test · 2 of 2") : "Vocabulary session",
-        showCard ? "Flashcards" : session.flow === "phased" ? "Vocabulary test" : "Context practice",
-        session.minutes + "-minute session · " + (session.position + 1) + " of " + session.items.length,
-        btn("Finish session", () => act({ type: "finish" }), "outline", { disabled }))}
-      <div style={{ maxWidth: 720, margin: "0 auto" }}>
-        <div className="row between" style={{ marginBottom: 12 }}>
-          <span className="small muted">{showCard ? "Recall the meaning" : "Apply the word"}</span>
-          {tag(<span aria-label="Time remaining">{timerLabel(seconds)}</span>)}
-        </div>
-        <div style={{ marginBottom: 20 }}>{bar(percent(session.position, session.items.length))}</div>
+    return <div className="wrap vocab-interior">
+      <header className="vocab-session-head"><div>
+        <h1>{showCard ? "Flashcards" : session.flow === "phased" ? "Vocabulary test" : "Context practice"}</h1>
+        <p>{session.minutes}-minute session · {session.position + 1} of {session.items.length}
+          {session.flow === "phased" ? showCard ? " · Study 1 of 2" : " · Test 2 of 2" : ""}</p>
+      </div><div className="vocab-session-timing">
+        <span role="timer" className="timer-value" aria-label="Time remaining">{timerLabel(seconds)}</span>
+        {btn("Finish session", () => act({ type: "finish" }), "outline", { disabled })}
+      </div></header>
+      <div className="vocab-session-track" aria-hidden="true">{session.items.map((entry, index) =>
+        <span key={entry.id} data-complete={index < session.position} data-current={index === session.position} />)}</div>
+      <div className={showCard ? "vocab-card-area" : "vocab-quiz-area"}>
         {!online && <p role="status">You’re offline. The session clock continues.</p>}
         {alert}
         {showCard ? <>
-          <button className="flashcard" aria-label={item.meaning ? "Word meaning" : "Flip vocabulary card"}
+          <button className="flashcard vocab-card" data-revealed={Boolean(item.meaning)}
+            aria-label={item.meaning ? "Word meaning" : "Flip vocabulary card"}
             aria-disabled={disabled || Boolean(item.meaning)}
             onClick={() => { if (!disabled && !item.meaning) act({ type: "reveal" }); }}>
-            <div>
-              <div className="eyebrow">{item.meaning ? "Meaning" : "Academic vocabulary"}</div>
-              <strong style={{ marginTop: 17 }}>{item.meaning?.translation ?? item.term}</strong>
-              <p>{item.meaning?.definition ?? "Try to recall the meaning"}</p>
-              {item.meaning ? <QuestionContent blocks={item.meaning.examples} /> :
-                <p style={{ color: "#a5b4a1", fontSize: 12 }}>Tap to flip</p>}
-            </div>
+            <span className="vocab-card-art" aria-hidden="true"><DiamondField still /></span>
+            <strong className="card-word">{item.term}</strong>
+            {item.meaning ? <>
+              <span className="definition">{item.meaning.definition}</span>
+              <span className="translation">{item.meaning.translation}</span>
+              <span className="example"><QuestionContent blocks={item.meaning.examples} /></span>
+            </> : <span className="reveal-hint">Try to recall the meaning · Tap to flip</span>}
           </button>
-          <div className="grid2" style={{ marginTop: 16 }}>
+          <div className="vocab-recall-actions">
             {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled: disabled || !item.meaning })}
             {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled: disabled || !item.meaning })}
           </div>
-        </> : item.context ? <div className="card">
-          <div className="eyebrow">FILL IN THE BLANK</div>
-          <div className="question"><QuestionContent blocks={item.context.prompt} /></div>
+        </> : item.context ? <div className="quiz-sheet">
+          <div className="question quiz-question"><QuestionContent blocks={item.context.prompt} /></div>
           <div className="answers">
             {item.context.options.map((option, index) => <button key={option.id}
               className={"answer " + (item.answer ? option.id === item.answer.key ? "correct" :

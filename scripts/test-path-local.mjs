@@ -124,7 +124,7 @@ try {
   assert.equal(active.items.length, 3);
   assert.equal(new Set(active.items.map((item) => item.question.id)).size, 3);
   assert.equal(active.adaptiveReasons.length, 3);
-  await mobile.button("Back").click();
+  await mobile.button("Save & exit").click();
   await mobile.page.getByRole("switch", { name: "Adaptive Path", checked: true }).click();
   await mobile.page.getByRole("switch", { name: "Adaptive Path", checked: false }).waitFor();
   await mobile.button("Resume practice").click();

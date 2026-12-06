@@ -123,7 +123,7 @@ try {
   await mobile.button("Confirm").click();
   await mobile.page.getByRole("heading",{name:"Your results",exact:true}).waitFor();
   await mobile.page.getByText("2 answered · 58 unanswered",{exact:true}).waitFor();
-  await mobile.button("Flagged").click();
+  await mobile.page.getByLabel("Review filter").selectOption("flagged");
   await mobile.page.getByText("Answer details released after finalization.",{exact:true}).waitFor();
   await mobile.snapshot(output+"/390-result.png");
   const score=await call(learner,"get_mock_result",{ attempt_id:first.attemptId });

@@ -20,7 +20,7 @@
 | A04 | Mock Builder | `/workspace/admin/mock-tests` | Импорт 60 вопросов и публикация проверены. Нужны parity tabs, validation и type-change states. |
 | A05 | Vocabulary Editor | `/workspace/admin/vocabulary` | Draft, контекст, preview, import и публикация используют текущие API. Сверка всех вкладок и статусов открыта. |
 | A06 | Students | `/workspace/admin/students` | SQL подтверждает раздельные effective access и provider state. Браузерные grant/revoke/suspend и платёжные варианты требуют дополнительных снимков. |
-| A07 | Archive | `/workspace/admin/archive` | Bank сохраняет существующий restore-as-draft. Для других семейств есть read-only листинг с поиском; полный restore и история открыты. |
-| A08 | Settings | `/workspace/admin/settings` | Read-only версии доступа, редакторский audit log по MFA, Security и Dodo TEST в разрешённом origin. Более широкое представление аудита и редактор версий остаются открытыми. |
+| A07 | Archive | `/workspace/admin/archive` | Bank, Stage, Mock и Vocabulary восстанавливаются в неопубликованные черновики. Доступны отмена, slug редактора, проверка версии и MFA. Открыта полная визуальная сверка деталей истории. |
+| A08 | Settings | `/workspace/admin/settings` | Версии Free с diff, причиной, проверкой диапазонов, stale/replay и owner MFA. Категории и страницы аудита, Security и Dodo TEST сохраняют существующие права. |
 
 Прогоны без внешнего провайдера используют только тестовые данные локального стека. Непроверенные обязательные состояния остаются `NOT_RUN`. Снятый экран сам по себе не проходит визуальное принятие.

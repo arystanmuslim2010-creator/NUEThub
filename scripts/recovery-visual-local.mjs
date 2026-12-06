@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { browserQa, localQa, otp, rpcData, workspacePage } from "./local-qa.mjs";
+import { populateRecovery } from "./recovery-populated-fixtures.mjs";
 
 const app = process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55173";
 const handoff = resolve(process.argv[2] ?? "NUEThub_Redesign_Handoff", "references/primary");
@@ -17,7 +18,11 @@ const allScreens = [
 ];
 const requested = process.env.NUETHUB_VISUAL_ROUTES?.split(",");
 const matchStudentPlan = process.env.NUETHUB_VISUAL_MATCH_PLAN === "1";
+const populated = process.env.NUETHUB_VISUAL_POPULATED === "1";
+assert(!(matchStudentPlan && populated), "The expanded visual fixture uses the Premium plan");
+if (populated) assert.equal(process.env.NUETHUB_QA_ISOLATE, "final");
 const screens = requested ? allScreens.filter(([, slug]) => requested.includes(slug)) : allScreens;
+const reviewRef = resolve(handoff, "NUEThub_Admin_Complete_Review.html");
 const landmarks = {
   dashboard: [".desk-lead", ".desk-tray", ".desk-bottom"],
   "practice-path": [[".route-map", ".route-map-sheet"], ".stage-inspector"],
@@ -73,6 +78,12 @@ const word = {
   }],
 };
 const draft = await call(staff, "admin_save_word", { expected_revision: 0, ...request(), draft: word });
+let activeVocabulary;
+if (populated) {
+  const fixture = await call(staff, "admin_save_word", { expected_revision: 0, ...request(),
+    draft: { ...word, term: "Assumption", definition: "Something accepted as true without proof." } });
+  await call(staff, "publish_content", { kind: "word", entity_id: fixture.id, expected_revision: fixture.revision, ...request() });
+}
 let archiveTerm;
 if (screens.some(([, slug]) => slug === "admin/archive")) {
   archiveTerm = "Archived review word " + crypto.randomUUID().slice(0, 8);
@@ -83,7 +94,14 @@ if (screens.some(([, slug]) => slug === "admin/archive")) {
     entry = await call(staff, "admin_apply_word_review", { review_id: review.review_id, manifest_hash: review.manifest_hash, ...request() });
   }
 }
-const questionIds = (await sql("select id from nuet_private.questions where owner_kind='bank' and status='published' and " +
+const populatedState = populated ? await populateRecovery({ staff, learner, sql }) : null;
+const sampleMock = populatedState ? JSON.parse((await readFile(reviewRef, "utf8"))
+  .match(/const mockPapers\s*=\s*(\[.*?\]);\s*const mockStorage/s)[1])[0] : null;
+if (populatedState) {
+  await call(learner, "start_vocab", { minutes: 5, mode: "cards", ...request() });
+  activeVocabulary = await call(learner, "resume_vocab");
+}
+const questionIds = populated ? [] : (await sql("select id from nuet_private.questions where owner_kind='bank' and status='published' and " +
   "live_revision_id in (select id from nuet_private.question_versions where access_tier='free') order by id limit 4"))
   .split(/\r?\n/).filter(Boolean);
 if (questionIds.length) {
@@ -98,10 +116,18 @@ if (questionIds.length) {
 }
 const browser = await browserQa();
 const records = [];
+async function capturePair(route, width, height, theme, reference, view, selectors) {
+  const key = [route.replaceAll("/", "-"), width, theme].join("-");
+  await reference.evaluate(() => document.fonts.ready);
+  await view.page.evaluate(() => document.fonts.ready);
+  await reference.screenshot({ path: resolve(output, key + "-ref.png") });
+  await view.snapshot(resolve(output, key + "-app.png"));
+  records.push({ route, width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
+    referenceBoxes: await positions(reference, selectors), appBoxes: await positions(view.page, selectors) });
+}
+
 try {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
-    const ref = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
-    const reference = await ref.newPage();
     const student = await workspacePage(browser, app, learner, width, height);
     const admin = await workspacePage(browser, app, staff, width, height, "/workspace/admin/overview");
     await admin.button("Verify with authenticator").click();
@@ -117,6 +143,9 @@ try {
     await admin.page.getByRole("heading", { name: /free · version/i }).waitFor();
     await admin.snapshot(resolve(output, "settings-policy-" + width + ".png"));
     for (const theme of ["light", "dark"]) {
+      const ref = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+      const reference = await ref.newPage();
+      reference.setDefaultTimeout(9000);
       for (const view of [student, admin]) {
         const themeToggle = view.button("Dark mode");
         if (await themeToggle.getAttribute("aria-pressed") !== String(theme === "dark")) await themeToggle.click();
@@ -142,7 +171,7 @@ try {
           referenceBoxes: await positions(reference, heroSelectors), appBoxes: await positions(landing, heroSelectors) });
         await review.close();
       }
-      if (requested?.includes("auth")) {
+      if (requested?.includes("auth") || !requested) {
         await reference.goto(pathToFileURL(resolve(handoff, "NUEThub_Auth_Design_Comparison.html")).href);
         await reference.locator('.variant[data-layout="quiet"]').click();
         if (theme === "dark") await reference.locator("#theme").click();
@@ -164,7 +193,7 @@ try {
       }
       for (const [source, slug] of screens) {
         const key = slug.replaceAll("/", "-") + "-" + width + "-" + theme;
-        const url = pathToFileURL(resolve(handoff, "NUEThub_Admin_Complete_Review.html"));
+        const url = pathToFileURL(reviewRef);
         url.hash = source;
         await reference.goto(url.href);
         if (matchStudentPlan && !slug.startsWith("admin/")) {
@@ -182,7 +211,18 @@ try {
 
         const view = slug.startsWith("admin/") ? admin : student;
         await view.page.goto(app + "/workspace/" + slug);
-        await view.page.locator("main h1").waitFor();
+        try { await view.page.locator("main h1").waitFor({ timeout: 10000 }); }
+        catch {
+          await view.page.reload();
+          try { await view.page.locator("main h1").waitFor({ timeout: 10000 }); }
+          catch {
+            const status = await view.page.getByRole("alert").allTextContents();
+            await view.page.screenshot({ path: resolve(output, key + "-app.png") });
+            records.push({ route: slug, width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
+              appIssue: "The workspace heading did not render after one retry.", alerts: status });
+            continue;
+          }
+        }
         await view.page.locator(".rail-brand .brand-image img").evaluate((element) => element.decode());
         if (slug === "admin/students") {
           await view.page.getByLabel("Support reason").fill("Synthetic local visual review");
@@ -193,6 +233,11 @@ try {
         if (slug === "admin/settings") {
           await view.button("Load policy").click();
           await view.page.getByRole("heading", { name: /free · version/i }).waitFor();
+        }
+        try {
+        if (populatedState && slug === "analytics") {
+          await view.button("30 days").click();
+          await view.page.locator(".accuracy-trend svg circle").nth(5).waitFor();
         }
         if (slug === "admin/archive" && archiveTerm) {
           await view.page.getByRole("navigation", { name: "Archived collections" }).getByRole("button", { name: "Vocabulary" }).click();
@@ -218,9 +263,50 @@ try {
           referenceBoxes: await positions(reference, landmarks[slug].map((mark) => Array.isArray(mark) ? mark[0] : mark)),
           appBoxes: await positions(view.page, landmarks[slug].map((mark) => Array.isArray(mark) ? mark[1] : mark)),
         });
+        if (populatedState && slug === "analytics") {
+          await reference.locator('[data-analytics-metric="activity"]').evaluate((button) => button.click());
+          await view.button("Activity").click();
+          await capturePair("analytics/activity", width, height, theme, reference, view, [".analytics-trend", ".analytics-focus"]);
+        }
+        if (populatedState && slug === "question-bank") {
+          await reference.locator(".number-grid button").first().evaluate((button) => button.click());
+          await reference.locator("[data-bank-choice]").first().evaluate((button) => button.click());
+          await reference.locator('[data-bank-action="check"]').evaluate((button) => button.click());
+          await view.page.goto(app + "/workspace/question-bank?session=" + populatedState.practice);
+          await view.page.locator(".practice-interior .quiz-sheet").waitFor();
+          await capturePair("question-bank/checked", width, height, theme, reference, view, [".quiz-sheet", ".quiz-aside"]);
+        }
+        if (populatedState && slug === "mock-tests") {
+          await reference.locator(".mock-feature [data-mock-start]").evaluate((button) => button.click());
+          await reference.locator("[data-mock-confirm]").evaluate((button) => button.click());
+          for (const [sectionIndex, section] of sampleMock.sections.entries()) {
+            await reference.evaluate((answers) => {
+              for (const [index, key] of answers.entries()) {
+                document.querySelector('[data-mock-choice="' + key + '"]').click();
+                if (index < answers.length - 1) document.querySelector('[data-mock-action="next"]').click();
+              }
+              document.querySelector('.exam-progress [data-mock-action="submit"]').click();
+              document.querySelector('[data-mock-action="confirm-submit"]').click();
+            }, section.questions.slice(0, sectionIndex ? 24 : 17).map((question) => question.key));
+            if (sectionIndex === 0) await reference.locator('[data-mock-action="next-section"]').evaluate((button) => button.click());
+          }
+          await view.page.goto(app + "/workspace/mock-tests?session=" + populatedState.result);
+          await view.page.locator(".mock-result-lead").waitFor();
+          await capturePair("mock-tests/result", width, height, theme, reference, view, [".mock-result-lead", ".mock-review-grid"]);
+        }
+        if (populatedState && slug === "vocabulary" && activeVocabulary) {
+          await reference.locator('[data-vocab-mode="cards"]').evaluate((button) => button.click());
+          await reference.locator('[data-vocab-action="start"]').evaluate((button) => button.click());
+          await view.page.goto(app + "/workspace/vocabulary?session=" + activeVocabulary.id);
+          await view.page.locator(".vocab-card").waitFor();
+          await capturePair("vocabulary/flashcard", width, height, theme, reference, view, [".vocab-card"]);
+        }
+        } catch (cause) {
+          console.error("Supplementary REF/APP state unavailable", slug, width, theme, cause.message.split("\n")[0]);
+        }
       }
+      await ref.close();
     }
-    await ref.close();
     await student.context.close();
     await admin.context.close();
   }

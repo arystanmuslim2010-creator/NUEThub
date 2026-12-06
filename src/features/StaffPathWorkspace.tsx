@@ -170,23 +170,30 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
           {status}{actions}
         </form>
       </WorkspaceDialog>}
-      {(panel === "stage" || panel === "edit") && <WorkspaceDialog title={panel === "stage" ? "Create stage" : "Edit stage"} busy={busy} onClose={close}>
-        <form className="stack" onSubmit={(event) => {
+      {(panel === "stage" || panel === "edit") && <WorkspaceDialog title={panel === "stage" ? "Create stage" : "Edit stage"}
+        className="ad-editor-dialog" busy={busy} onClose={close}>
+        <form className="ad-editor-layout" onSubmit={(event) => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
           const draft = { title: String(fields.get("title")).trim(), description: String(fields.get("description")).trim(),
-            thresholdBp: Number(fields.get("threshold")), tier: String(fields.get("access")), questionIds: panel === "edit" ? ordered : [] };
+            thresholdBp: Math.round(Number(fields.get("threshold")) * 100), tier: String(fields.get("access")),
+            questionIds: panel === "edit" ? ordered : [] };
           run(async () => {
             await saveEditorialStage(path.id, draft, operationId(draft), panel === "edit" ? edited : undefined);
             done("Stage draft saved.");
           });
         }}>
+          <section className="ad-surface ad-question-content stack">
+          <h3>Stage details</h3>
           <label className="field">Stage title<input name="title" defaultValue={panel === "edit" ? edited.title : ""} required maxLength={140} /></label>
           <label className="field">Description<textarea name="description" defaultValue={panel === "edit" ? edited.description : ""} maxLength={500} /></label>
-          <label className="field">Passing threshold (bps)<input name="threshold" type="number" min={1} max={10000} step={1}
-            defaultValue={panel === "edit" ? edited.thresholdBp : undefined} required /></label>
+          <div className="grid2">
+          <label className="field">Passing score (%)<input name="threshold" type="number" min={0.01} max={100} step={0.01}
+            defaultValue={panel === "edit" ? edited.thresholdBp / 100 : undefined} required /></label>
           <label className="field">Access<select name="access" defaultValue={panel === "edit" ? edited.tier : "free"}>
             <option value="free">Free eligible</option><option value="premium">Premium</option></select></label>
+          </div>
+          {panel === "edit" && <h3>Stage-owned questions</h3>}
           {panel === "edit" && <OrderedSelection label="Questions in order" items={[
             ...questionRows.map((row) => ({ id: row.id, title: "Question " + row.id.slice(0, 8) + " · " + row.difficulty })),
             ...edited.questionIds.filter((id) => !questionRows.some((row) => row.id === id))
@@ -194,6 +201,11 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
           ]} selection={ordered} onChange={setOrdered} />}
           {panel === "stage" && <p className="muted small">Save the stage before creating questions in it.</p>}
           {status}{actions}
+          </section>
+          <aside className="ad-inspector"><div className="ad-revision"><h3>Path</h3>
+            <strong>{path.title}</strong><p>{panel === "edit" ? ordered.length + " stage questions" : "New stage draft"}</p>
+            <p>Published path versions and active learner sessions keep their existing question order.</p>
+          </div></aside>
         </form>
       </WorkspaceDialog>}
       {panel === "publish" && <WorkspaceDialog title="Publish path" busy={busy} onClose={close}>

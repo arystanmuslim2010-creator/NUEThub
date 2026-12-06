@@ -149,8 +149,8 @@ export async function readExamResult(examId: string,signal?: AbortSignal) {
     return { title: text(row.title),...score(row) };
   }), kind: oneOf(result.kind,kinds), completedAt: date(result.completedAt), retake: result.retake === true };
 }
-export async function readExamReview(examId: string, filter: ExamFilter, after?: number,signal?: AbortSignal) {
-  const result = contentFields(await rpc("get_mock_review",{ attempt_id: examId,filter,after_index: after },signal));
+export async function readExamReview(examId: string, filter: ExamFilter, after?: number,signal?: AbortSignal, pageSize?: number) {
+  const result = contentFields(await rpc("get_mock_review",{ attempt_id: examId,filter,after_index: after,page_size: pageSize },signal));
   return { items: list(result.items,(value) => {
     const row = contentFields(value);
     return { id: id(row.itemId), title: text(row.sectionTitle), flagged: row.flagged === true, correct: row.correct === true,

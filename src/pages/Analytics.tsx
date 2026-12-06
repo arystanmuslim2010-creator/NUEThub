@@ -16,6 +16,7 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
   const [subject, setSubject] = useState("");
   const [topic, setTopic] = useState("");
   const [mode, setMode] = useState("");
+  const [metricMode, setMetricMode] = useState<"accuracy" | "activity">("accuracy");
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -74,9 +75,11 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
     {error && <p role="alert">{error} {btn("Retry", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
     {loading && <p role="status">Loading Analytics…</p>}
     {advanced && <div className="analytics-controls row wraprow">
-      <label className="field">Period<select value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
-        {[7, 30, 90].map((days) => <option key={days} value={days}>Last {days} days</option>)}
-      </select></label>
+      <div className="analytics-period" role="group" aria-label="Period">
+        {[7, 30, 90].map((days) => <button key={days} type="button" aria-pressed={period === days}
+          onClick={() => setPeriod(days)}>{days} days</button>)}
+      </div>
+      <div className="analytics-selects row wraprow">
       <label className="field">Subject<select value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(""); }}>
         <option value="">All subjects</option>
         {taxonomy?.subjects.map((choice) => <option value={choice.id} key={choice.id}>{choice.title}</option>)}
@@ -90,15 +93,28 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
         <option value="">All practice</option><option value="bank">Question Bank</option><option value="generated">Generated practice</option>
         <option value="fixed">Fixed Path</option><option value="adaptive">Adaptive Path</option>
       </select></label>
+      </div>
     </div>}
     {data && <>
       <div className="main-split accuracy-lead analytics-hero">
           <section className="accuracy-chart analytics-trend">
             <div className="analytics-art" aria-hidden="true"><DiamondField still /></div>
-            <h2>First-attempt accuracy</h2>
-            <div className="accuracy-value analytics-big">{data.firstAccuracy === null ? "—" : <>{data.firstAccuracy}<small>%</small></>}</div>
-            <p className="small muted">{data.firstCount} first attempts</p>
-            <p className="small muted">Correct answers out of first attempts, by {bucket === 1 ? "day" : "date group"}.</p>
+            <div className="analytics-trend-head">
+              <h2>{metricMode === "accuracy" ? "First-attempt accuracy" : "Recorded practice activity"}</h2>
+              <div className="analytics-chart-mode" role="group" aria-label="Trend metric">
+                <button type="button" aria-pressed={metricMode === "accuracy"} onClick={() => setMetricMode("accuracy")}>Accuracy</button>
+                <button type="button" aria-pressed={metricMode === "activity"} onClick={() => setMetricMode("activity")}>Activity</button>
+              </div>
+            </div>
+            <div className="accuracy-value analytics-big">{metricMode === "activity" ? data.total :
+              data.firstAccuracy === null ? "—" : <>{data.firstAccuracy}<small>%</small></>}</div>
+            <p className="small muted">{metricMode === "activity" ? "Checked attempts" : data.firstCount + " first attempts"}</p>
+            {metricMode === "activity" ? <div className="chart analytics-activity-mode">
+              {chart.map((day) => <div className="baritem" key={day.date} aria-label={day.date + ": " + day.n + " checked"}>
+                <span>{day.n}</span><div style={{ height: Math.max(2, day.n / maximum * 75) + "%" }} />
+                <span>{formatDay(day.date, { month: "short", day: "numeric" })}</span>
+              </div>)}
+            </div> : <>
             {!chart.some((point) => point.evidence > 0) ? <p className="empty">No first-attempt evidence in this period.</p> :
               <div className="accuracy-trend">
               <svg viewBox="0 0 680 170" aria-hidden="true">
@@ -125,6 +141,8 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
                 })}
               </ol>
               </div>}
+            <p className="analytics-caption">Correct answers out of first attempts, by {bucket === 1 ? "day" : "date group"}.</p>
+            </>}
           </section>
         <aside className="analytics-focus">
           <span className="focus-diamond"><WorkshopIcon name="practice" /></span>

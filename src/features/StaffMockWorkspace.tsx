@@ -5,7 +5,7 @@ import { OrderedSelection } from "../components/OrderedSelection";
 import { QuestionContent } from "../components/QuestionContent";
 import { RecentMfa } from "../components/RecentMfa";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
-import { btn,icon,tag } from "../components/ui";
+import { bar,btn,icon,tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { parseMockSections,questionImportColumns } from "../services/questionImport";
 import { questionProvenance } from "../services/questionProvenance";
@@ -29,6 +29,7 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
   const [pinned,setPinned] = useState<Partial<Record<Section["code"],string[]>>>({});
   const [questions,setQuestions] = useState<EditorialQuestion[]>([]);
   const [selectedSection,setSelectedSection] = useState<Section["code"]>(null);
+  const [editorSection,setEditorSection] = useState<Section["code"]>(null);
   const [panel,setPanel] = useState<Panel>(null);
   const [review,setReview] = useState<EditorialReview>(null);
   const [inputReview,setInputReview] = useState<Awaited<ReturnType<typeof previewMockImport>>>(null);
@@ -43,6 +44,7 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
   const lock = useRef(false);
   const savedRequest = useRef<{ key: string; id: string }>(null);
   const openedInitialDraft = useRef(false);
+  const activeEditorSection = paper?.sections.some(({ code }) => code === editorSection) ? editorSection : paper?.sections[0]?.code;
   const scope = useMemo<QuestionScope>(() => ({ owner_kind: "mock",mock_paper_id: paper?.id,mock_section_code: selectedSection }),
     [paper?.id,selectedSection]);
 
@@ -177,8 +179,9 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
       </div>}
       {status}<div>{btn("Close",close,"outline",{ disabled: busy })}</div>
     </WorkspaceDialog>}
-    {(panel === "create" || panel === "edit") && <WorkspaceDialog title={paper ? "Edit mock paper" : "Create mock paper"} onClose={close} busy={busy}>
-      <form className="stack" onSubmit={(event) => {
+    {(panel === "create" || panel === "edit") && <WorkspaceDialog title={paper ? "Edit mock paper" : "Create mock paper"}
+      className="ad-editor-dialog" onClose={close} busy={busy}>
+      <form className="ad-editor-layout" onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const draft: MockDraft = { kind: paper?.kind ?? String(fields.get("kind")),title: String(fields.get("title")).trim(),
@@ -187,6 +190,8 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
           format_id: String(fields.get("format")),sections: paper ? { ...pinned } : {} };
         run(async () => { await saveEditorialMock(draft,requestId(draft),paper ?? undefined); completed("Mock draft saved."); });
       }}>
+        <section className="ad-surface ad-question-content stack">
+        <h3>Paper details</h3>
         {!paper && <label className="field">Kind<select name="kind">
           <option value="full">Full test</option><option value="math">Mathematics only</option>
           <option value="thinking">Critical Thinking &amp; Problem Solving</option>
@@ -204,13 +209,17 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
         </div>
         <label className="row"><input name="preview" type="checkbox" style={{ width: "auto" }} defaultChecked={paper?.preview} />
           Offer this paper as a lifetime Free preview</label>
-        {paper?.sections.map((section) => {
+        {paper && <nav className="admin-queue-tabs ad-tabs" aria-label="Paper sections">{paper.sections.map((section) =>
+          <button type="button" key={section.code} aria-pressed={section.code === activeEditorSection}
+            onClick={() => setEditorSection(section.code)}>{section.title}</button>)}</nav>}
+        {paper?.sections.filter(({ code }) => code === activeEditorSection).map((section) => {
           const choices = questions.filter((question) => question.sectionCode === section.code);
           const selected = pinned[section.code] ?? [];
-          return <div className="card stack" key={section.code}>
-            <div className="row between wraprow"><h3>{section.title}</h3>
+          return <div className="stack" key={section.code}>
+            <div className="ad-builder-title"><h3>{section.title}</h3>
               {btn("Manage questions",() => { close();setSelectedSection(section.code); },"outline smallbtn",{ type: "button",disabled: busy })}</div>
             <p className="muted small">{selected.length} / {section.count} required · {section.duration / 60} min</p>
+            {bar(Math.min(100, selected.length / section.count * 100))}
             <OrderedSelection label={section.title + " question order"} items={[
               ...choices.map((item) => ({ id: item.id,title: "Question " + item.id.slice(0,8) + " · " + item.status })),
               ...selected.filter((id) => !choices.some((item) => item.id === id))
@@ -222,6 +231,11 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
         {status}
         <div className="row between">{btn("Cancel",close,"outline",{ type: "button",disabled: busy })}
           {btn("Save draft",undefined,"primary",{ type: "submit",disabled: busy })}</div>
+        </section>
+        <aside className="ad-inspector"><div className="ad-revision"><h3>Revision</h3>
+          <strong>{paper ? "Revision " + paper.revision : "New paper draft"}</strong>
+          <p>Timed sections use their published format. Questions belong to this paper.</p>
+        </div></aside>
       </form>
     </WorkspaceDialog>}
     {(panel === "publish" || panel === "archive") && <WorkspaceDialog title={panel === "publish" ? "Publish mock" : "Review mock archive"}
