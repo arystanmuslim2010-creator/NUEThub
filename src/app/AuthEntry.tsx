@@ -21,9 +21,17 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState(callbackError);
   const [busy, setBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [verificationFactor, setVerificationFactor] = useState<string | null>(null);
   const action = recovery ? "recovery" : mode;
   const showPassword = action !== "reset";
+
+  function changeMode(nextMode: AuthMode) {
+    setMode(nextMode);
+    setNotice("");
+    setError("");
+    setPasswordVisible(false);
+  }
 
   async function run(operation: () => Promise<void>) {
     if (busy) return;
@@ -106,11 +114,11 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
     <div className="wrap auth-layout">
       <section className="stack auth-panel" aria-labelledby="auth-title">
         <h1 id="auth-title">{headings[action]}</h1>
-        {action === "login" && <p className="muted">Your NUET preparation workspace</p>}
+        {action === "login" && <p className="muted">Continue your NUET preparation.</p>}
         {!supabase ? <p role="status">Sign-in is temporarily unavailable.</p> : (
           <>
             {action === "login" && <>
-              <button className="btn outline" disabled={busy} onClick={() => {
+              <button className="btn outline auth-google" disabled={busy} onClick={() => {
                 void run(async () => {
                   rememberAuthDestination();
                   const { error } = await supabase.auth.signInWithOAuth({
@@ -118,23 +126,46 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                   });
                   if (error) throw error;
                 });
-              }}>Continue with Google</button>
+              }}>
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.67-.35-3.94H24v7.45h11.01a9.42 9.42 0 0 1-4.09 6.19v5.15h6.63c3.88-3.58 6.06-8.85 6.06-14.85z" />
+                  <path fill="#34A853" d="M24 44c5.52 0 10.15-1.83 13.55-4.69l-6.63-5.15c-1.83 1.23-4.17 1.96-6.92 1.96-5.33 0-9.85-3.6-11.47-8.44H5.7v5.32C9.08 39.7 16 44 24 44z" />
+                  <path fill="#FBBC05" d="M12.53 27.68a12 12 0 0 1 0-7.36V15H5.7a20 20 0 0 0 0 18z" />
+                  <path fill="#EA4335" d="M24 11.88c3 0 5.69 1.03 7.81 3.05l5.86-5.86C34.14 5.78 29.52 4 24 4 16 4 9.08 8.3 5.7 15l6.83 5.32C14.15 15.48 18.67 11.88 24 11.88z" />
+                </svg>
+                Continue with Google
+              </button>
               <p className="auth-divider"><span>or use email</span></p>
             </>}
             <form className="stack" onSubmit={submit}>
               {!recovery && (
                 <label className="field">
                   <span>Email</span>
-                  <input name="email" type="email" autoComplete="email" required />
+                  <input name="email" type="email" autoComplete="email" placeholder="student@example.com" required />
                 </label>
               )}
               {showPassword && (
-                <label className="field">
-                  <span>{recovery ? "New password" : "Password"}</span>
-                  <input name="password" type="password" required
-                    minLength={action === "login" ? undefined : 8}
-                    autoComplete={action === "login" ? "current-password" : "new-password"} />
-                </label>
+                <div className="field">
+                  <div className="auth-label-row">
+                    <label htmlFor="auth-password">{recovery ? "New password" : "Password"}</label>
+                    {action === "login" && <button className="auth-link" type="button" disabled={busy}
+                      onClick={() => changeMode("reset")}>Forgot password?</button>}
+                  </div>
+                  <div className="auth-password-wrap">
+                    <input id="auth-password" name="password" type={passwordVisible ? "text" : "password"} required
+                      minLength={action === "login" ? undefined : 8}
+                      placeholder={action === "login" ? "Enter your password" : "At least 8 characters"}
+                      autoComplete={action === "login" ? "current-password" : "new-password"} />
+                    <button className="auth-password-toggle" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"}
+                      onClick={() => setPasswordVisible(!passwordVisible)}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+                        <circle cx="12" cy="12" r="2.5" />
+                        {passwordVisible && <path d="m4 4 16 16" />}
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               )}
               {recovery && verificationFactor && (
                 <label className="field"><span>Authenticator code</span>
@@ -146,15 +177,13 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
               </button>
             </form>
             {!recovery && (
-              <div className="row wraprow">
-                {(["login", "signup", "reset"] as const).filter((value) => value !== action).map((value) => (
-                  <button key={value} className="btn ghost" type="button" disabled={busy} onClick={() => {
-                    setMode(value);
-                    setNotice("");
-                    setError("");
-                  }}>{headings[value]}</button>
-                ))}
-              </div>
+              <p className="auth-mode-switch">
+                {action === "login" ? "New to NUEThub? " : "Already have an account? "}
+                <button className="auth-link" type="button" disabled={busy}
+                  onClick={() => changeMode(action === "login" ? "signup" : "login")}>
+                  {action === "login" ? "Create an account" : "Sign in"}
+                </button>
+              </p>
             )}
           </>
         )}

@@ -86,10 +86,15 @@ async function publicSurface(page, engine) {
       await page.getByRole("button", { name: "Dark mode" }).click();
       await page.locator("html.redesign-public-dark").waitFor({ state: "detached" });
       if (name === "auth" && width === 390 && await page.getByLabel("Email", { exact: true }).count()) {
-        await page.getByRole("button", { name: "Create your account" }).click();
+        await page.getByRole("button", { name: "Show password" }).click();
+        assert.equal(await page.getByLabel("Password", { exact: true }).getAttribute("type"), "text");
+        await page.getByRole("button", { name: "Hide password" }).click();
+        assert.equal(await page.getByLabel("Password", { exact: true }).getAttribute("type"), "password");
+        await page.getByRole("button", { name: "Create an account" }).click();
         await page.getByRole("heading", { name: "Create your account" }).waitFor();
         if (engine === "chromium") await capture(page, "after-auth-signup-390");
-        await page.getByRole("button", { name: "Reset your password" }).click();
+        await page.getByRole("button", { name: "Sign in", exact: true }).click();
+        await page.getByRole("button", { name: "Forgot password?" }).click();
         await page.getByRole("heading", { name: "Reset your password" }).waitFor();
         assert.equal(await page.getByLabel("Password", { exact: true }).count(), 0);
         if (engine === "chromium") await capture(page, "after-auth-recovery-390");

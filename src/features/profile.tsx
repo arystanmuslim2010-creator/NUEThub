@@ -124,8 +124,14 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
         </section>
         <section className="account-plan profile-plan">
           <div className="profile-plan-art" aria-hidden="true"><DiamondField still /></div>
-          <div className="plan-heading"><h2>{planName} plan</h2><span className="plan-status">Effective access</span></div>
+          <div className="plan-heading"><h2>{planName} plan</h2><span className="plan-status">{planName}</span></div>
+          <p className="profile-plan-summary">
+            {access.plan === "premium"
+              ? "Your account has access to Premium preparation features."
+              : "Build a routine with a daily selection of questions and vocabulary."}
+          </p>
           {access.paidThrough && <p className="small muted">Access through {new Date(access.paidThrough).toLocaleDateString()}.</p>}
+          <a className="profile-plan-link" href="#profile-access">View your access <span aria-hidden="true">↗</span></a>
           {isDodoTestOrigin(window.location.origin) && <BillingControls refresh={onReload} />}
         </section>
       </div>
@@ -194,7 +200,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
             </div>
             {dirty && <p className="small muted">Save or discard profile edits to change appearance.</p>}
           </section>
-          <section>
+          <section id="profile-access">
             <h2>Your access</h2>
             <ul>
               {access.features.filter((feature) => feature.limit !== null).map((feature) => (

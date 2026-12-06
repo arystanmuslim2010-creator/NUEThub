@@ -16,6 +16,7 @@ const allScreens = [
   ["admin/archive", "admin/archive"], ["admin/settings", "admin/settings"],
 ];
 const requested = process.env.NUETHUB_VISUAL_ROUTES?.split(",");
+const matchStudentPlan = process.env.NUETHUB_VISUAL_MATCH_PLAN === "1";
 const screens = requested ? allScreens.filter(([, slug]) => requested.includes(slug)) : allScreens;
 const landmarks = {
   dashboard: [".desk-lead", ".desk-tray", ".desk-bottom"],
@@ -141,11 +142,35 @@ try {
           referenceBoxes: await positions(reference, heroSelectors), appBoxes: await positions(landing, heroSelectors) });
         await review.close();
       }
+      if (requested?.includes("auth")) {
+        await reference.goto(pathToFileURL(resolve(handoff, "NUEThub_Auth_Design_Comparison.html")).href);
+        await reference.locator('.variant[data-layout="quiet"]').click();
+        if (theme === "dark") await reference.locator("#theme").click();
+        const key = "auth-" + width + "-" + theme;
+        await reference.evaluate(() => document.fonts.ready);
+        await reference.screenshot({ path: resolve(output, key + "-ref.png") });
+        const review = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+        const auth = await review.newPage();
+        await auth.goto(app + "/workspace/question-bank");
+        if (theme === "dark") await auth.getByRole("button", { name: "Dark mode" }).click();
+        await auth.locator(".quiet-auth-header .brand-image img").evaluate((element) => element.decode());
+        await auth.getByRole("heading", { name: "Sign in" }).waitFor();
+        await auth.evaluate(() => document.fonts.ready);
+        await auth.screenshot({ path: resolve(output, key + "-app.png") });
+        records.push({ route: "auth", width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
+          referenceBoxes: await positions(reference, ["h1", "#form-region"]),
+          appBoxes: await positions(auth, ["h1", ".auth-panel"]) });
+        await review.close();
+      }
       for (const [source, slug] of screens) {
         const key = slug.replaceAll("/", "-") + "-" + width + "-" + theme;
         const url = pathToFileURL(resolve(handoff, "NUEThub_Admin_Complete_Review.html"));
         url.hash = source;
         await reference.goto(url.href);
+        if (matchStudentPlan && !slug.startsWith("admin/")) {
+          await reference.locator('[data-preview-plan="Free"]').evaluate((button) => button.click());
+          assert.equal(await reference.locator('[data-preview-plan="Free"]').getAttribute("aria-pressed"), "true");
+        }
         if (theme === "dark") {
           await reference.locator("#theme").evaluate((button) => button.click());
           // The Admin preview intercepts navigation controls and does not expose its own theme button.
@@ -187,6 +212,7 @@ try {
         }
         records.push({
           route: slug, width, height, theme, ref: key + "-ref.png", app: key + "-app.png", appIssue,
+          referencePlan: matchStudentPlan && !slug.startsWith("admin/") ? "Free" : undefined,
           heading: await view.page.locator("main h1").first().innerText(),
           alerts: await view.page.locator("main [role=alert]").allTextContents(),
           referenceBoxes: await positions(reference, landmarks[slug].map((mark) => Array.isArray(mark) ? mark[0] : mark)),

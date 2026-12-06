@@ -103,7 +103,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
       <div className="auth-veil" aria-hidden="true" />
       <header className="quiet-auth-header">
         <a className="brand" href="/"><BrandImage /></a>
-        <div className="row"><a href="/">Back to home</a><PublicAppearance /></div>
+        <div className="row"><PublicAppearance /><a href="/">← Back to home</a></div>
       </header>
       <main id="app" className="page-main">
         {pending ? <div className="wrap"><p role="status">Checking your session…</p></div>
