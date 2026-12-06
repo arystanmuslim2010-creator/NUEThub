@@ -12,7 +12,7 @@
 .exam-interior .exam-head p { color: var(--muted); font-size: 13px; margin: 0; }
 .exam-interior .exam-clock { display: flex; gap: 12px; align-items: center; }
 .exam-interior .exam-clock .timer-value { font-size: 34px; font-weight: 500; letter-spacing: -.065em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.exam-interior .timer-value[data-low=true] { color: var(--danger); }
+.exam-interior .timer-value[data-low=true] { color: var(--red); }
 .exam-interior .exam-clock small { color: var(--muted); font-size: 11px; display: block; }
 .exam-interior .exam-room { display: grid; grid-template-columns: minmax(0,1fr) 245px; gap: 35px; align-items: start; }
 .exam-interior .exam-room .quiz-sheet { padding: 8px 0; min-width: 0; }
