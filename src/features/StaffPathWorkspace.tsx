@@ -1,3 +1,4 @@
+import { AdminRowActions } from "./AdminRowActions";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { ApiError } from "../services/supabase/apiError";
 import { getEditorialQuestions, getEditorialTaxonomy, type EditorialQuestion,
   type QuestionScope } from "../services/supabase/editorial";
 import { getEditorialPaths, saveEditorialPath,
-  saveEditorialStage, type EditorialStage } from "../services/supabase/path";
+  saveEditorialStage, type EditorialPath, type EditorialStage } from "../services/supabase/path";
 import { StaffBankWorkspace } from "./StaffBankWorkspace";
 
 type Panel = "path" | "stage" | "edit" | "publish";
@@ -21,6 +22,12 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof getEditorialPaths>>>(null);
   const [subjects, setSubjects] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>["subjects"]>([]);
   const [pathId, setPathId] = useState<string>(initialPath ?? null);
+  const [catalogRows, setCatalogRows] = useState<{ route: EditorialPath; stage: EditorialStage }[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [stageSearch, setStageSearch] = useState("");
+  const [stageStatus, setStageStatus] = useState("");
+  const [stageSubject, setStageSubject] = useState("");
+  const [stageAccess, setStageAccess] = useState("");
   const [questionStage, setQuestionStage] = useState<string>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [edited, setEdited] = useState<EditorialStage>(null);
@@ -58,6 +65,20 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
   }, [pathId, reload, initialDraft, initialPath]);
+
+  useEffect(() => {
+    const operation = new AbortController();
+    setCatalogLoading(true);
+    getEditorialPaths(undefined, operation.signal).then(({ paths }) => Promise.all(paths
+      .filter((entry) => entry.status !== "archived")
+      .map(async (route) => {
+        const { stages } = await getEditorialPaths(route.id, operation.signal);
+        return stages.filter((stage) => stage.status !== "archived").map((stage) => ({ route, stage }));
+      }))).then((rows) => { if (!operation.signal.aborted) setCatalogRows(rows.flat()); })
+      .catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
+      .finally(() => { if (!operation.signal.aborted) setCatalogLoading(false); });
+    return () => operation.abort();
+  }, [reload]);
 
   function run(operation: () => Promise<void>) {
     if (pending.current) return;
@@ -111,6 +132,11 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
   </div>;
 
   const stages = catalog?.stages ?? [];
+  const query = stageSearch.trim().toLowerCase();
+  const visibleStages = catalogRows.filter(({ route, stage }) =>
+    (!query || [stage.title, route.title].some((value) => value.toLowerCase().includes(query))) &&
+    (!stageStatus || stage.status === stageStatus) && (!stageSubject || route.subjectId === stageSubject) &&
+    (!stageAccess || stage.tier === stageAccess));
   const stageLabels = stages.map((stage) => ({ id: stage.id, title: stage.title }));
   const allowedSubjects = subjects.filter((subject) => subject.active &&
     !catalog?.paths.some((candidate) => candidate.subjectId === subject.id && candidate.status !== "archived"));
@@ -143,17 +169,30 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
             }, "outline smallbtn", { disabled: busy || loading || stages.length === 0 })}
           </div>
         </div>}
-        <div className="line" />
+        <div className="ad-catalog-filters">
+          <input type="search" aria-label="Search stages" placeholder="Search stages" value={stageSearch}
+            onChange={(event) => setStageSearch(event.target.value)} />
+          <select aria-label="Status" value={stageStatus} onChange={(event) => setStageStatus(event.target.value)}>
+            <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option></select>
+          <select aria-label="Subject" value={stageSubject} onChange={(event) => setStageSubject(event.target.value)}>
+            <option value="">All subjects</option>{subjects.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select>
+          <select aria-label="Access" value={stageAccess} onChange={(event) => setStageAccess(event.target.value)}>
+            <option value="">Any access</option><option value="free">Free</option><option value="premium">Premium</option></select>
+          {!catalogLoading && <span className="small muted" role="status">{visibleStages.length} stages</span>}
+        </div>
         {!panel && status}
-        {loading ? <p role="status">Loading stages…</p> : stages.length === 0 ? <p className="empty">No stages to display.</p> :
+        {catalogLoading ? <p role="status">Loading stages…</p> : visibleStages.length === 0 ? <p className="empty">No stages to display.</p> :
           <div className="tablewrap ad-list"><table role="table">
-            <thead role="rowgroup"><tr role="row"><th scope="col">Stage</th><th scope="col">Passing score</th><th scope="col">Questions</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody role="rowgroup">{stages.map((stage) => <tr role="row" key={stage.id}>
-              <td>{stage.title}</td><td>{stage.thresholdBp / 100}%</td><td>{stage.questionIds.length}</td><td>{tag(stage.status)}</td>
-              <td><div className="row wraprow">
-                {btn("Edit", () => run(() => openStage(stage)), "outline smallbtn", { disabled: busy })}
-                {btn("Questions", () => setQuestionStage(stage.id), "outline smallbtn", { disabled: busy || stage.status === "archived" })}
-              </div></td>
+            <thead role="rowgroup"><tr role="row"><th scope="col">Stage</th><th scope="col">Threshold / questions</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <tbody role="rowgroup">{visibleStages.map(({ route, stage }) => <tr role="row" key={stage.id}>
+              <td><b>{stage.title}</b><small className="ad-version">{route.title} · {stage.tier}</small></td>
+              <td>{stage.thresholdBp / 100}%<small className="ad-version">{stage.questionIds.length} questions</small></td>
+              <td>{tag(stage.status)}<small className="ad-version">{stage.draft ? "Draft" : "Version"} {stage.version}
+                {route.published.includes(stage.id) && " · Stage " + (route.published.indexOf(stage.id) + 1)}</small></td>
+              <td><AdminRowActions>
+                {btn("Edit", () => { setPathId(route.id); run(() => openStage(stage)); }, "outline smallbtn", { disabled: busy })}
+                {btn("Questions", () => { setPathId(route.id); setQuestionStage(stage.id); }, "outline smallbtn", { disabled: busy })}
+              </AdminRowActions></td>
             </tr>)}</tbody>
           </table></div>}
       </div>

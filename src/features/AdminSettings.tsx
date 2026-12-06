@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RecentMfa } from "../components/RecentMfa";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ApiError } from "../services/supabase/apiError";
 import { contentFields } from "../services/supabase/content";
+import { listMockTests } from "../services/supabase/exam";
 import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 import { rpc } from "../services/supabase/rpc";
 import { AdminSecurity } from "./AdminSecurity";
@@ -55,9 +56,30 @@ export function AdminSettings({ owner }: { owner: boolean }) {
   const [mfa, setMfa] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mockPreviews, setMockPreviews] = useState<string[]>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [review, setReview] = useState<{ previous: Allowances; next: Allowances; version: number; requestId: string }>(null);
   const billing = owner && isDodoTestOrigin(window.location.origin);
   const free = policy?.find((plan) => plan.plan === "free");
+  const policyVersion = free?.version;
+  useEffect(() => {
+    if (!owner || !policyVersion || tab !== "access") return;
+    const operation = new AbortController();
+    setMockPreviews(null);
+    setPreviewError(false);
+    async function readPreviews() {
+      const titles: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await listMockTests(undefined, cursor, operation.signal);
+        titles.push(...page.items.filter((item) => item.preview).map((item) => item.title));
+        cursor = page.next ?? undefined;
+      } while (cursor && !operation.signal.aborted);
+      if (!operation.signal.aborted) setMockPreviews(titles);
+    }
+    void readPreviews().catch(() => { if (!operation.signal.aborted) setPreviewError(true); });
+    return () => operation.abort();
+  }, [owner, policyVersion, tab]);
   async function read() {
     if (busy) return;
     setBusy(true);
@@ -94,9 +116,8 @@ export function AdminSettings({ owner }: { owner: boolean }) {
         onClick={() => setTab(id)}>{label}</button>)}
     </nav>
     {tab === "access" && <section className="stack">
-      <h2>Effective access policy</h2>
-      <p className="muted">View the active Free and Premium plan versions.</p>
-      <div><button className="btn primary" disabled={busy} onClick={() => void read()}>
+      <div className="row between wraprow"><h2>Effective access policy</h2>
+      <button className="btn outline smallbtn" disabled={busy} onClick={() => void read()}>
         {busy ? "Loading…" : policy ? "Refresh policy" : "Load policy"}
       </button></div>
       {error && !review && <p role="alert">{error}</p>}
@@ -119,7 +140,7 @@ export function AdminSettings({ owner }: { owner: boolean }) {
           }
           setReview({ previous, next, version: free.version, requestId: crypto.randomUUID() });
         }}>
-          <h3>Free plan allowances</h3>
+          <h3>Free plan allowances <span className="small muted">· v{free.version}</span></h3>
           <p className="ad-explain">Versioned settings apply to new sessions. Existing sessions keep their original access.</p>
           <div className="ad-pair">{fields.map(([key, label, min, max]) => <label className="field" key={key}>
             {label}<input type="number" name={key} required min={min} max={max} step={1} defaultValue={free.allowances[key]} />
@@ -127,8 +148,12 @@ export function AdminSettings({ owner }: { owner: boolean }) {
           <div><button className="btn primary" disabled={busy}>Review changes</button></div>
         </form>
         <aside className="ad-inspector"><div className="ad-revision">
-          <h3>Plan configuration</h3><strong>v{free.version}</strong>
+          <h3>Free Mock preview</h3>
           <p>The Free mock catalogue is determined by the preview setting on each published paper.</p>
+          {previewError ? <p>Published previews could not be loaded.</p> : !mockPreviews ? <p>Loading published previews…</p> :
+            mockPreviews.length > 0 ? <ul>{mockPreviews.map((title, index) => <li key={index}>{title}</li>)}</ul> :
+              <p>No published paper is eligible for Free preview.</p>}
+          <a className="btn outline smallbtn" href="/workspace/admin/mock-tests">Open Mock Builder <span aria-hidden="true">↗</span></a>
         </div></aside>
       </div>}
       {policy && <div className="admin-policy-plans">{policy.map((plan) => <section key={plan.plan} className="stack ad-surface">
@@ -147,7 +172,7 @@ export function AdminSettings({ owner }: { owner: boolean }) {
           void publish(String(new FormData(event.currentTarget).get("reason") ?? "").trim());
         }}>
           <label className="field">Reason for change<textarea name="reason" required minLength={6} maxLength={500} /></label>
-          <div className="row wraprow">
+          <div className="row wraprow ad-dialog-actions">
             <button className="btn outline" type="button" disabled={busy} onClick={() => { setReview(null); setError(""); setMfa(false); }}>Cancel</button>
             <button className="btn primary" disabled={busy}>Confirm new version</button>
           </div>

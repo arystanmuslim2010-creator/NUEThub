@@ -36,6 +36,9 @@ export async function populateRecovery({ staff, learner, sql }) {
       const subjectIndex = index % 4 === 0 ? 1 : 0;
       const draft = question([math, thinking][subjectIndex].id, topics[subjectIndex].id,
         "Practice evidence " + (index + 1) + ". Select the supported answer.");
+      draft.option_blocks.push(...["Third choice", "Fourth choice", "Fifth choice"].map((text) => ({
+        id: crypto.randomUUID(), blocks: blocks(text),
+      })));
       const candidate = await call(staff, "admin_create_question", { owner_kind: "bank", draft, ...request() });
       await call(staff, "publish_content", {
         kind: "question", entity_id: candidate.id, expected_revision: candidate.revision, ...request(),

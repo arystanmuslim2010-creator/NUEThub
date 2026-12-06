@@ -63,6 +63,7 @@ export function DashboardView({ data, name, navigate, error = "", onRetry, sessi
     : recommendation?.title) ?? "Start a practice session";
   const themeBreak = title.includes(" & ") ? title.indexOf(" & ") + 2 : title.lastIndexOf(" ");
   const checked = active?.items.filter((item) => item.feedback != null).length;
+  const allChecked = active && checked === active.items.length;
   const goal = data ? Math.min(20, data.daily.goal) : 0;
   const filled = goal ? Math.min(goal, Math.floor(data.daily.completed * goal / data.daily.goal)) : 0;
   const weakSubject = data?.subjects.filter((entry) => entry.evidence > 0)
@@ -86,10 +87,10 @@ export function DashboardView({ data, name, navigate, error = "", onRetry, sessi
           <span>{checked} of {active.items.length} questions checked</span>
           <AccuracyLine value={ratio(checked, active.items.length) ?? 0} label="Questions checked in current session" />
         </div>}
-        <button className="primary" onClick={goPractice}>{data?.resume.practice ? "Resume practice" : "Open Practice Path"} <span aria-hidden="true">↗</span></button>
+        <button className="primary" onClick={goPractice}>{allChecked ? "Finish practice" : data?.resume.practice ? "Resume practice" : "Open Practice Path"} <span aria-hidden="true">↗</span></button>
       </div>
       <div className="desk-art" aria-hidden="true"><DiamondField still /></div>
-      {active && <div className="desk-annotation">{active.items.length - checked} questions left <span aria-hidden="true">◆</span></div>}
+      {active && <div className="desk-annotation">{allChecked ? "All questions checked" : (active.items.length - checked) + " questions left"} <span aria-hidden="true">◆</span></div>}
     </section>
     {error && <div className="section" role="alert">{error} {btn("Retry", onRetry, "outline")}</div>}
     {!error && !data && <p className="section" role="status">Loading your progress…</p>}

@@ -18,6 +18,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
   const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [entryError, setEntryError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [motionPaused, setMotionPaused] = useState(false);
   const bootstrap = useRef<{ actor: string; id: string } | null>(null);
   const callback = useRef<Promise<void> | null>(null);
 
@@ -90,7 +91,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
 
   const pending = loadingCallback || session === undefined;
   if (account && account.id === session?.user.id && !recovery && !pending) {
-    return <App key={account.id} account={account} route={route} address={address} onSignOut={signOut}
+    return <App key={account.id} account={account} email={session.user.email} route={route} address={address} onSignOut={signOut}
       onAccount={(updated) => {
         setAccount((current) => current?.id === updated.id && current.profile.revision <= updated.profile.revision
           ? updated : current);
@@ -99,7 +100,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
 
   return (
     <div className="auth-shell">
-      <DiamondField still />
+      <DiamondField paused={motionPaused} />
       <div className="auth-veil" aria-hidden="true" />
       <header className="quiet-auth-header">
         <a className="brand" href="/"><BrandImage /></a>
@@ -120,7 +121,11 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
             </div>
           )}
       </main>
-      <footer className="quiet-auth-footer">NUEThub · Independent NUET preparation</footer>
+      <footer className="quiet-auth-footer">
+        <span>NUEThub · Independent NUET preparation</span>
+        <button className="auth-link" type="button" aria-pressed={motionPaused}
+          onClick={() => setMotionPaused((paused) => !paused)}>{motionPaused ? "Resume motion" : "Pause motion"}</button>
+      </footer>
     </div>
   );
 }

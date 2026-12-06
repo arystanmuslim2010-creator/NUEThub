@@ -17,7 +17,7 @@ def screenshot(directory, name):
     return directory / name
 
 
-def collect(output, revision, motion, series, workflows):
+def collect(output, revision, motion, series, workflows, review):
     manifest = []
     index = [
         '<!doctype html><html lang="ru"><meta charset="utf-8"><title>NUEThub REF / APP</title>',
@@ -31,6 +31,9 @@ def collect(output, revision, motion, series, workflows):
     ]
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=6) as archive:
+        if review:
+            archive.write(review, "review.md")
+            index.append('<p><a href="review.md">Изменения и незакрытые критерии</a></p>')
         for name in ("ref", "app"):
             path = motion / f"diamonds-{name}.webm"
             video = f"diamonds/{path.name}"
@@ -61,12 +64,20 @@ def collect(output, revision, motion, series, workflows):
                 row["ref"], row["app"] = f"{directory}/{ref.name}", f"{directory}/{app.name}"
                 row["compare"] = f"{directory}/compare.jpg"
                 row["visualStatus"] = "BLOCKED" if row.get("appIssue") or row.get("alerts") else "CAPTURED"
+                row.setdefault("review", {"status": "unresolved", "note": "Visual acceptance for this pair remains open."})
                 archive.write(ref, row["ref"])
                 archive.write(app, row["app"])
                 archive.writestr(row["compare"], buffer.getvalue())
+                full = ""
+                if row.get("fullRef") and row.get("fullApp"):
+                    for key in ("fullRef", "fullApp"):
+                        path = screenshot(folder, row[key])
+                        row[key] = f"{directory}/{path.name}"
+                        archive.write(path, row[key])
+                    full = f' · Полные страницы <a href="{row["fullRef"]}">REF</a> / <a href="{row["fullApp"]}">APP</a>'
                 caption = escape(f'{row["route"]} · {row["width"]} × {row["height"]} · {row["theme"]} · {row["visualStatus"]}')
                 index.append(f'<details><summary>{caption}</summary><img loading="lazy" src="{row["compare"]}" alt="{caption}">'
-                             f'<p><a href="{row["ref"]}">REF</a> · <a href="{row["app"]}">APP</a></p>'
+                             f'<p><a href="{row["ref"]}">REF</a> · <a href="{row["app"]}">APP</a>{full}</p>'
                              f'<pre>{escape(json.dumps(row, ensure_ascii=False, indent=2))}</pre></details>')
                 manifest.append(row)
         if workflows:
@@ -96,6 +107,7 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--motion", required=True, type=Path)
     parser.add_argument("--workflows", type=Path)
+    parser.add_argument("--review", type=Path)
     parser.add_argument("series", type=Path, nargs="+")
     options = parser.parse_args()
-    collect(options.output, options.revision, options.motion, options.series, options.workflows)
+    collect(options.output, options.revision, options.motion, options.series, options.workflows, options.review)

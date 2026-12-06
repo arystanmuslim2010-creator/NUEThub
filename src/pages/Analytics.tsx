@@ -109,12 +109,16 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
             <div className="accuracy-value analytics-big">{metricMode === "activity" ? data.total :
               data.firstAccuracy === null ? "—" : <>{data.firstAccuracy}<small>%</small></>}</div>
             <p className="small muted">{metricMode === "activity" ? "Checked attempts" : data.firstCount + " first attempts"}</p>
-            {metricMode === "activity" ? <div className="chart analytics-activity-mode">
+            {metricMode === "activity" ? <div className="activity-count-trend">
+              <div className="activity-count-axis" aria-hidden="true">
+                {[...new Set([maximum, Math.floor(maximum / 2), 0])].map((mark) => <span key={mark}>{mark}</span>)}
+              </div>
+              <div className="chart analytics-activity-mode">
               {chart.map((day) => <div className="baritem" key={day.date} aria-label={day.date + ": " + day.n + " checked"}>
                 <span>{day.n}</span><div style={{ height: Math.max(2, day.n / maximum * 75) + "%" }} />
                 <span>{formatDay(day.date, { month: "short", day: "numeric" })}</span>
               </div>)}
-            </div> : <>
+            </div></div> : <>
             {!chart.some((point) => point.evidence > 0) ? <p className="empty">No first-attempt evidence in this period.</p> :
               <div className="accuracy-trend">
               <svg viewBox="0 0 680 170" aria-hidden="true">
@@ -136,7 +140,8 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
                   return <li key={point.date} aria-label={range + ": " + (score === null ? "no first attempts" :
                     point.correct + " correct of " + point.evidence + " first attempts")}>
                     <b>{score === null ? "—" : score + "%"}</b>
-                    <span>{range}</span>
+                    <span title={range}><time dateTime={point.date}>{formatDay(point.date, { day: "numeric" })}</time>
+                      <span className="accuracy-timeline-range">{range}</span></span>
                   </li>;
                 })}
               </ol>

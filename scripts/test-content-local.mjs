@@ -86,8 +86,9 @@ try {
   const questions = data(await admin.client.rpc("admin_question_list", { scope: "bank" })).items
     .filter((row) => row.topic_id === topic.id).sort((a, b) => a.bank_number - b.bank_number);
   assert.equal(questions.length, 3);
-  await editor.page.getByRole("row").filter({ hasText: "#" + questions[0].bank_number })
-    .getByRole("button", { name: "Publish",exact:true }).click();
+  const firstRow = editor.page.getByRole("row").filter({ hasText: "#" + questions[0].bank_number });
+  await firstRow.locator("summary").click();
+  await firstRow.getByRole("button", { name: "Publish",exact:true }).click();
   const unverifiedDialog = editor.page.getByRole("dialog",{name:"Publish question"});
   await unverifiedDialog.getByRole("button",{name:"Publish",exact:true}).click();
   await unverifiedDialog.getByText("Verify your admin session once to publish.", { exact: false }).waitFor();
@@ -103,8 +104,9 @@ try {
     const draft = data(await admin.client.rpc("admin_get_draft",{question_id:question.id})).draft;
     assert.equal(draft.source,"External acceptance fixture");
     assert.equal(draft.license,"Written QA permission");
-    await editor.page.getByRole("row").filter({ hasText: "#" + question.bank_number })
-      .getByRole("button", { name: "Publish",exact:true }).click();
+    const row = editor.page.getByRole("row").filter({ hasText: "#" + question.bank_number });
+    await row.locator("summary").click();
+    await row.getByRole("button", { name: "Publish",exact:true }).click();
     const dialog=editor.page.getByRole("dialog",{name:"Publish question"});
     assert.equal(await dialog.getByLabel("Reason for sensitive changes").isVisible(),false);
     await dialog.getByRole("button",{name:"Publish",exact:true}).click();

@@ -99,7 +99,7 @@ export function AdminArchive({ publisher }: { publisher: boolean }) {
                 <td><strong className="ad-row-title">{row.title}</strong>
                   <small>{row.reason && row.reason + " · "}<time dateTime={row.date}>{new Date(row.date).toLocaleDateString()}</time>
                     {row.actor && " · Staff " + row.actor.slice(0, 8)}</small></td>
-                <td>{families.find(([id]) => id === family)?.[1]}<small>Archived version {row.version}</small></td>
+                <td>{families.find(([id]) => id === family)?.[1]}<small className="ad-version">Archived version {row.version}</small></td>
                 <td><span className={"ad-status " + (row.restored ? "draft" : "archived")}>{row.restored ? "Restored draft" : "Archived"}</span></td>
                 <td>{publisher && (draftPath ? <div className="row wraprow">
                   <a className="btn outline smallbtn" href={draftPath} onClick={(event) => {
@@ -117,7 +117,7 @@ export function AdminArchive({ publisher }: { publisher: boolean }) {
       </div>
     </>}
     {review && <WorkspaceDialog title={review.operation === "restore" ? "Restore as draft" : "Discard restored draft?"}
-      busy={busy} onClose={() => setReview(null)}>
+      className="ad-archive-dialog" busy={busy} onClose={() => setReview(null)}>
       <p><strong>{review.item.title}</strong> · revision {review.item.revision}</p>
       <p>{review.operation === "restore"
         ? "Clone the archived version into a working draft. Review and publication are required before it returns to the catalogue."
@@ -129,7 +129,7 @@ export function AdminArchive({ publisher }: { publisher: boolean }) {
         <label className="field">{review.operation === "restore" ? "Restoration note" : "Reason for discarding"}
           <textarea name="reason" required minLength={6} maxLength={500} />
         </label>
-        <div className="row wraprow">
+        <div className="row wraprow ad-dialog-actions">
           <button className="btn outline" type="button" disabled={busy} onClick={() => setReview(null)}>Cancel</button>
           <button className="btn primary" disabled={busy}>{review.operation === "restore" ? "Restore draft" : "Discard draft"}</button>
         </div>

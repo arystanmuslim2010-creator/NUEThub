@@ -109,6 +109,10 @@ export type Database = {
 "admin_question_list":
 { Args: { "after_id"?: string,"archive_only"?: boolean,"page_size"?: number,"parent_id"?: string,"scope": string }; Returns: Json
                            },
+"admin_bank_catalog":
+{ Args: { archived?: boolean; after_id?: string; search_text?: string; status_filter?: string; subject_filter?: string; topic_filter?: string; level_filter?: string; access_filter?: string }; Returns: Json },
+"admin_media_catalog":
+{ Args: { collection: "mock" | "word"; after_id?: string; search_text?: string; status_filter?: string; access_filter?: string; topic_filter?: string }; Returns: Json },
 "admin_report_resolve":
 { Args: { "expected_revision": number,"new_status": string,"reason": string,"report_id": string,"request_id": string }; Returns: Json
                            },

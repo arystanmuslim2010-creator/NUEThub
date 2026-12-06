@@ -28,8 +28,9 @@ const StaffStudents = lazy(async () => ({ default: (await import("../features/St
 const navIcons = { dashboard: "dashboard", overview: "dashboard", path: "practice", bank: "bank", mocks: "mock",
   analytics: "analytics", vocab: "vocabulary", profile: "profile", students: "profile", archive: "archive", settings: "settings" } as const;
 
-export function App({ account, route, address, onSignOut, onAccount, onReload, error }: {
+export function App({ account, email, route, address, onSignOut, onAccount, onReload, error }: {
   account: WorkspaceAccount;
+  email?: string;
   route: WorkspaceRoute;
   address: string;
   onSignOut: () => void;
@@ -212,7 +213,7 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
             <button className="btn outline" onClick={() => navigate({ page: "dashboard" })}>Go to Dashboard</button>
           </div>
         ) : active === "profile" && !admin ? (
-          <ProfilePage account={account} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} onDirtyChange={setProfileBusy} />
+          <ProfilePage account={account} email={email} onAccount={onAccount} onReload={onReload} onSignOut={onSignOut} onDirtyChange={setProfileBusy} />
         ) : active === "bank" && !admin ? (
           <Suspense fallback={<p className="wrap" role="status">Loading Question Bank…</p>}>
             <BankWorkspace key={address} entry={practiceEntry} initialTopic={destination?.topic}

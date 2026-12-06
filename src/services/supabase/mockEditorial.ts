@@ -32,12 +32,15 @@ function sectionCode(value: Json): SectionCode {
   return value;
 }
 
-export async function listEditorialMocks(after?: string,signal?: AbortSignal) {
-  const data = contentFields(await rpc("admin_mock_list",{ after_id: after },signal));
-  return { items: rows(data.items,(value) => {
+export async function listEditorialMocks(after?: string, signal?: AbortSignal, filters?: import("./editorial").CatalogFilters) {
+  const data = contentFields(await rpc("admin_media_catalog", { collection: "mock", after_id: after, ...filters }, signal));
+  return { total: count(data.total), items: rows(data.items,(value) => {
     const record = contentFields(value);
-    return { id: id(record.id),kind: paperKind(record.kind),status: text(record.status),title: text(record.title),
-      access: text(record.access_tier),revision: count(record.change_revision) };
+    const metadata = contentFields(record.metadata);
+    return { id: id(record.id),kind: paperKind(metadata.kind),status: text(record.status),title: text(record.title),
+      access: text(record.access_tier),revision: count(record.change_revision), version: count(record.version_no),
+      draft: typeof record.draft_version_id === "string", preview: metadata.preview === true,
+      questions: count(metadata.questions), sections: count(metadata.sections), seconds: count(metadata.seconds) };
   }),next: data.next_cursor === null ? null : id(data.next_cursor) };
 }
 export async function getEditorialMock(paperId: string,signal?: AbortSignal) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DiamondField } from "../landing/DiamondField";
 import { QuestionContent } from "../components/QuestionContent";
-import { bar, btn, header, icon, metric, tag } from "../components/ui";
+import { btn, header, icon, metric, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { getVocabulary, getVocabularyPracticeCounts, listWords, openVocabulary, resumeVocabulary, updateVocabulary,
   vocabularyPracticeStates, type VocabularyAction, type VocabularyMinutes, type VocabularyMode,
@@ -224,6 +224,7 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
           {session.flow === "phased" ? showCard ? " · Study 1 of 2" : " · Test 2 of 2" : ""}</p>
       </div><div className="vocab-session-timing">
         <span role="timer" className="timer-value" aria-label="Time remaining">{timerLabel(seconds)}</span>
+        {btn("Save & exit", back, "outline", { disabled: busy })}
         {btn("Finish session", () => act({ type: "finish" }), "outline", { disabled })}
       </div></header>
       <div className="vocab-session-track" aria-hidden="true">{session.items.map((entry, index) =>
@@ -232,22 +233,22 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
         {!online && <p role="status">You’re offline. The session clock continues.</p>}
         {alert}
         {showCard ? <>
-          <button className="flashcard vocab-card" data-revealed={Boolean(item.meaning)}
-            aria-label={item.meaning ? "Word meaning" : "Flip vocabulary card"}
-            aria-disabled={disabled || Boolean(item.meaning)}
-            onClick={() => { if (!disabled && !item.meaning) act({ type: "reveal" }); }}>
+          <article className="flashcard vocab-card" data-revealed={Boolean(item.meaning)}>
             <span className="vocab-card-art" aria-hidden="true"><DiamondField still /></span>
             <strong className="card-word">{item.term}</strong>
             {item.meaning ? <>
               <span className="definition">{item.meaning.definition}</span>
               <span className="translation">{item.meaning.translation}</span>
-              <span className="example"><QuestionContent blocks={item.meaning.examples} /></span>
-            </> : <span className="reveal-hint">Try to recall the meaning · Tap to flip</span>}
-          </button>
-          <div className="vocab-recall-actions">
-            {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled: disabled || !item.meaning })}
-            {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled: disabled || !item.meaning })}
-          </div>
+              <div className="example"><QuestionContent blocks={item.meaning.examples} /></div>
+            </> : <>
+              <span className="reveal-hint">Try to recall the meaning first.</span>
+              {btn(<>Show meaning <span aria-hidden="true">↗</span></>, () => act({ type: "reveal" }), "outline", { disabled })}
+            </>}
+          </article>
+          {item.meaning && <div className="vocab-recall-actions">
+            {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled })}
+            {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled })}
+          </div>}
         </> : item.context ? <div className="quiz-sheet">
           <div className="question quiz-question"><QuestionContent blocks={item.context.prompt} /></div>
           <div className="answers">
@@ -293,6 +294,7 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
     <section className="vocab-deck-feature vocab-feature">
       <div className="vocab-feature-art" aria-hidden="true"><DiamondField still /></div>
       <div className="stack daily-deck">
+        <p className="small muted">Daily Deck</p>
         <h2>Build your <span>vocabulary.</span></h2>
         <p className="muted">Learn the meaning, then put it into context.</p>
         {summary?.active ? <>
@@ -356,32 +358,30 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
         <small>One word at a time.</small>
       </div></div>
     </section>
-    <section className="vocab-figures" aria-labelledby="vocab-progress">
-      <div>
-        <h2 id="vocab-progress">Vocabulary progress</h2>
-        <div className="metric">{summary ? summary.learned : "—"} <small>/ {summary ? summary.available : "—"} known or learned</small></div>
-        {summary && bar(percent(summary.learned, summary.available), true)}
-      </div>
-      <div><span className="muted">New words</span><b>{summary?.newWords ?? "—"}</b></div>
-      <div><span className="muted">Needs review</span><b>{summary?.due ?? "—"}</b></div>
-      <div><span className="muted">Mastered</span><b>{summary?.mastered ?? "—"}</b></div>
+    <section className="vocab-figures" aria-label="Vocabulary progress">
+      <div><b>{summary?.learned ?? "—"}</b><span>Learned</span></div>
+      <div><b>{summary?.due ?? "—"}</b><span>Due</span></div>
+      <div><b>{summary?.newWords ?? "—"}</b><span>New</span></div>
     </section>
-    <section className="section">
-      <div className="sectionhead"><h2>Word library</h2></div>
-      <div className="card tablewrap">
-        <div className="row wraprow">
-          <label>Search <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} /></label>
-          <label><input type="checkbox" checked={dueOnly} onChange={(event) => setDueOnly(event.target.checked)} /> Needs review</label>
+    <section className="vocab-library">
+      <div className="vocab-library-head">
+        <h2>Word library</h2>
+        <div className="vocab-library-controls">
+          <input type="search" aria-label="Search" placeholder="Search words" value={search}
+            onChange={(event) => setSearch(event.target.value)} maxLength={100} />
+          <select aria-label="Word progress" value={dueOnly ? "due" : ""} onChange={(event) => setDueOnly(event.target.value === "due")}>
+            <option value="">All words</option><option value="due">Needs review</option>
+          </select>
         </div>
+      </div>
         {libraryError && <p role="alert">{libraryError} {btn("Reload library", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
-        {library?.items.length ? <table><thead><tr><th>Word</th><th>Level</th><th>Progress</th></tr></thead>
-          <tbody>{library.items.map((word) => <tr key={word.id}>
-            <td><b>{word.term}</b></td><td>{word.level}</td><td>{tag(word.state, word.state === "Known" || word.state === "Learned" ? "good" : "")}
-              {word.mastered && tag("Mastered", "good")}</td>
-          </tr>)}</tbody></table> :
+        {library?.items.length ? <ul className="vocab-word-list">{library.items.map((word) => <li className="vocab-word-row" key={word.id}>
+          <strong>{word.term}</strong><span className="word-definition">{word.level}</span>
+          <div className="word-status">{tag(word.state, word.state === "Known" || word.state === "Learned" ? "good" : "")}
+            {word.mastered && tag("Mastered", "good")}</div>
+        </li>)}</ul> :
           !libraryError && <p className="muted" role="status">{library ? "No accessible words match these filters." : "Loading words…"}</p>}
         {library?.next && btn("Load more", loadMore, "outline", { disabled: more })}
-      </div>
     </section>
   </div>;
 }

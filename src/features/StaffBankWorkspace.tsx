@@ -1,3 +1,4 @@
+import { AdminRowActions } from "./AdminRowActions";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,7 @@ import {
   applyKeyCorrection, applyQuestionChange, commitEditorialImport, createEditorialTopic, getEditorialDraft,
   getEditorialQuestions, getEditorialReports, getEditorialTaxonomy, previewEditorialImport, reviewKeyCorrection,
   reviewQuestionChange, saveEditorialDraft, updateEditorialReport, type EditorialQuestion,
-  type EditorialReview, type ImportReview, type QuestionScope,
+  type BankCatalogFilters, type EditorialReview, type ImportReview, type QuestionScope,
 } from "../services/supabase/editorial";
 import { prepareAuthenticator, verifyAuthenticator } from "../services/supabase/mfa";
 import { QuestionDraftEditor } from "./QuestionDraftEditor";
@@ -44,6 +45,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   const [reportMode, setReportMode] = useState(reportsOnly);
   const [cursorStack, setCursorStack] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
+  const [bankFilters, setBankFilters] = useState<BankCatalogFilters>({});
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -85,7 +87,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
     }
     Promise.all([
       getEditorialTaxonomy(operation.signal),
-      getEditorialQuestions(scope, archive, cursor, operation.signal),
+      getEditorialQuestions(scope, archive, cursor, operation.signal, bankFilters),
     ]).then(([lists, result]) => {
       if (operation.signal.aborted) return;
       setTaxonomy(lists);
@@ -93,7 +95,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
     }).catch((cause) => { if (!operation.signal.aborted) setError(errorMessage(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  }, [archive, cursor, reload, scope, reportsOnly]);
+  }, [archive, cursor, reload, scope, reportsOnly, bankFilters]);
 
   function run(operation: () => Promise<void>) {
     if (busyRef.current) return;
@@ -171,7 +173,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
   const subjects = taxonomy?.subjects ?? [];
   const topics = taxonomy?.topics ?? [];
   const rows = (page?.items ?? []).filter((row) => scope.owner_kind !== "mock" || scope.mock_section_code === row.sectionCode)
-    .filter((row) => !filter || [row.id, row.number?.toString(),
+    .filter((row) => scope.owner_kind === "bank" || !filter || [row.id, row.number?.toString(),
     subjects.find((item) => item.id === row.subjectId)?.title,
     topics.find((item) => item.id === row.topicId)?.title].some((value) => value?.toLowerCase().includes(filter)));
 
@@ -179,13 +181,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
     <>
       <div className={reportsOnly ? "admin-queue-list" : "ad-catalog"}>
         {!reportsOnly && <><div className="ad-head row between wraprow">
-          <form className="row flex1" onSubmit={(event) => {
-            event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get("q") ?? "").trim().toLowerCase());
-          }}>
-            <div className="field flex1"><input name="q" type="search" aria-label="Find visible questions"
-              placeholder="Find by number or topic" /></div>
-            {btn("Find", undefined, "outline smallbtn", { type: "submit", disabled: reportMode })}
-          </form>
+          <p>{scope.owner_kind === "bank" ? "Find questions by number, topic or prompt." : "Manage the questions owned by this collection."}</p>
           <div className="ad-actions row wraprow">
             {!archive && !reportMode && <>
               {btn("Import CSV / JSON", () => open({ kind: "import" }), "outline smallbtn", { disabled: blocked })}
@@ -198,7 +194,32 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
               "outline smallbtn", { disabled: busy })}
           </div>
         </div>
-        <div className="line" /></>}
+        {!reportMode && <form className="ad-catalog-filters" onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          const value = (name: string) => String(fields.get(name) ?? "").trim() || undefined;
+          if (scope.owner_kind !== "bank") { setFilter(value("q")?.toLowerCase() ?? ""); return; }
+          setCursorStack([]);
+          setBankFilters({ search_text: value("q"), status_filter: value("status"), subject_filter: value("subject"),
+            topic_filter: value("topic"), level_filter: value("level"), access_filter: value("access") });
+        }}>
+          <input name="q" type="search" aria-label={scope.owner_kind === "bank" ? "Search questions" : "Find visible questions"}
+            placeholder={scope.owner_kind === "bank" ? "Number, topic or prompt" : "Find on this page"} maxLength={120} />
+          {scope.owner_kind === "bank" && <>
+            <select name="status" aria-label="Status"><option value="">All statuses</option>
+              {(archive ? ["archived", "withdrawn"] : ["draft", "published"]).map((status) => <option key={status}>{status}</option>)}</select>
+            <select name="subject" aria-label="Subject"><option value="">All subjects</option>
+              {subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.title}</option>)}</select>
+            <select name="topic" aria-label="Topic"><option value="">All topics</option>
+              {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.title}</option>)}</select>
+            <select name="level" aria-label="Level"><option value="">All levels</option>
+              {["easy", "medium", "hard"].map((level) => <option key={level}>{level}</option>)}</select>
+            <select name="access" aria-label="Access"><option value="">Any access</option>
+              <option value="free">Free</option><option value="premium">Premium</option></select>
+          </>}
+          {btn("Find", undefined, "outline smallbtn", { type: "submit", disabled: blocked })}
+          <span className="small muted" role="status">{!loading && page?.total != null && page.total + " matching questions"}</span>
+        </form>}</>}
         {!panel && status}
         {reportMode ? (
           <div className="stack">
@@ -235,17 +256,17 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
         ) : (
           <div className="tablewrap ad-list">
             <table role="table">
-              <thead role="rowgroup"><tr role="row"><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Subject / topic</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <thead role="rowgroup"><tr role="row"><th scope="col">Question</th><th scope="col">Subject / topic</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
               <tbody role="rowgroup">
                 {rows.map((row) => (
                   <tr role="row" key={row.id}>
-                    <td className="small muted">{row.number === null ? row.id : "#" + row.number}</td>
-                    <td style={{ minWidth: "180px" }}><b>{row.draftRevisionId ? "Working draft" : "Published version"}</b>
-                      <br /><span className="small muted">{row.difficulty} · {row.tier}</span></td>
+                    <td><b>{row.number === null ? row.id : "#" + row.number}</b>
+                      <small className="ad-version">{row.snippet || (row.draftRevisionId ? "Working draft" : "Published version")}</small></td>
                     <td>{subjects.find((subject) => subject.id === row.subjectId)?.title}<br />
-                      <span className="small muted">{topics.find((topic) => topic.id === row.topicId)?.title}</span></td>
-                    <td>{tag(row.status, row.status === "published" ? "good" : "warn")}</td>
-                    <td><div className="row wraprow">
+                      <span className="small muted">{[topics.find((topic) => topic.id === row.topicId)?.title, row.difficulty, row.tier].filter(Boolean).join(" · ")}</span></td>
+                    <td>{tag(row.status, row.status === "published" ? "good" : "warn")}
+                      {row.version != null && <small className="ad-version">{row.draftRevisionId ? "Draft" : "Version"} {row.version}</small>}</td>
+                    <td><AdminRowActions>
                       {row.status !== "withdrawn" && (row.status !== "archived" || row.draftRevisionId) &&
                         btn("Edit", () => run(async () =>
                           open({ kind: "edit", id: row.id, saved: await getEditorialDraft(row.id) })), "outline smallbtn", { disabled: blocked })}
@@ -257,7 +278,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
                         btn("Discard restored draft", () => open({ kind: "discardRestored", row }), "outline smallbtn", { disabled: blocked })}
                       {publisher && row.status !== "archived" && row.status !== "withdrawn" &&
                         btn("Archive", () => open({ kind: "change", row, action: "archive" }), "danger smallbtn", { disabled: blocked })}
-                    </div></td>
+                    </AdminRowActions></td>
                   </tr>
                 ))}
               </tbody>

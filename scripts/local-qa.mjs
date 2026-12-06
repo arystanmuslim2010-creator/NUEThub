@@ -91,10 +91,10 @@ export async function workspacePage(browser, app, account, width, height, entry 
     if (width <= 720) await button("Menu").click();
     await nav.getByRole("link", { name, exact: true }).click();
   }
-  async function snapshot(path) {
+  async function snapshot(path, options = {}) {
     assert.deepEqual(faults, [], "Browser page errors");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Page exceeds viewport width");
-    await page.screenshot({ path });
+    await page.screenshot({ ...options, path });
   }
   return { context, page, nav, go, button, snapshot };
 }

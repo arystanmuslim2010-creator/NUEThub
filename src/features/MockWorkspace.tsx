@@ -119,7 +119,8 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
       {featured && <section className="exam-feature mock-feature">
         <div className="mock-feature-art" aria-hidden="true"><DiamondField still /></div>
         <div>
-          <h2>{featured.title}</h2>
+          <h2>{featured.title.replace(/\s+(\d+\.?$)/, "")}{/\s+\d+\.?$/.test(featured.title) &&
+            <> <span>{featured.title.match(/\d+\.?$/)?.[0]}</span></>}</h2>
           {featured.description && <p className="muted">{featured.description}</p>}
           <dl className="exam-facts mock-facts">
             <div><dt>Questions</dt><dd>{questions(featured)}</dd></div>

@@ -19,6 +19,7 @@ const allScreens = [
 const requested = process.env.NUETHUB_VISUAL_ROUTES?.split(",");
 const matchStudentPlan = process.env.NUETHUB_VISUAL_MATCH_PLAN === "1";
 const populated = process.env.NUETHUB_VISUAL_POPULATED === "1";
+const fullPages = process.env.NUETHUB_VISUAL_FULL_PAGE === "1";
 assert(!(matchStudentPlan && populated), "The expanded visual fixture uses the Premium plan");
 if (populated) assert.equal(process.env.NUETHUB_QA_ISOLATE, "final");
 const screens = requested ? allScreens.filter(([, slug]) => requested.includes(slug)) : allScreens;
@@ -78,7 +79,6 @@ const word = {
   }],
 };
 const draft = await call(staff, "admin_save_word", { expected_revision: 0, ...request(), draft: word });
-let activeVocabulary;
 if (populated) {
   const fixture = await call(staff, "admin_save_word", { expected_revision: 0, ...request(),
     draft: { ...word, term: "Assumption", definition: "Something accepted as true without proof." } });
@@ -95,12 +95,10 @@ if (screens.some(([, slug]) => slug === "admin/archive")) {
   }
 }
 const populatedState = populated ? await populateRecovery({ staff, learner, sql }) : null;
-const sampleMock = populatedState ? JSON.parse((await readFile(reviewRef, "utf8"))
-  .match(/const mockPapers\s*=\s*(\[.*?\]);\s*const mockStorage/s)[1])[0] : null;
-if (populatedState) {
-  await call(learner, "start_vocab", { minutes: 5, mode: "cards", ...request() });
-  activeVocabulary = await call(learner, "resume_vocab");
-}
+const prototype = populatedState ? await readFile(reviewRef, "utf8") : "";
+const sampleMock = populatedState ? JSON.parse(prototype.match(/const mockPapers\s*=\s*(\[.*?\]);\s*const mockStorage/s)[1])[0] : null;
+const bankKeys = populatedState ? Object.fromEntries(JSON.parse(prototype
+  .match(/const bankQuestions\s*=\s*(\[.*?\]);\s*const bankById/s)[1]).map((item) => [item.n, item.key])) : {};
 const questionIds = populated ? [] : (await sql("select id from nuet_private.questions where owner_kind='bank' and status='published' and " +
   "live_revision_id in (select id from nuet_private.question_versions where access_tier='free') order by id limit 4"))
   .split(/\r?\n/).filter(Boolean);
@@ -116,6 +114,14 @@ if (questionIds.length) {
 }
 const browser = await browserQa();
 const records = [];
+const setVisualReview = (status, note) => { records.at(-1).review = { status, note }; };
+async function captureFullPage(reference, appPage, key, record) {
+  if (!fullPages) return;
+  record.fullRef = key + "-full-ref.png";
+  record.fullApp = key + "-full-app.png";
+  await reference.screenshot({ path: resolve(output, record.fullRef), fullPage: true });
+  await appPage.screenshot({ path: resolve(output, record.fullApp), fullPage: true });
+}
 async function capturePair(route, width, height, theme, reference, view, selectors) {
   const key = [route.replaceAll("/", "-"), width, theme].join("-");
   await reference.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -126,6 +132,7 @@ async function capturePair(route, width, height, theme, reference, view, selecto
   await view.snapshot(resolve(output, key + "-app.png"));
   records.push({ route, width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
     referenceBoxes: await positions(reference, selectors), appBoxes: await positions(view.page, selectors) });
+  await captureFullPage(reference, view.page, key, records.at(-1));
 }
 
 try {
@@ -171,6 +178,7 @@ try {
         const heroSelectors = [".hero-stage", ".masthead", ".hero-copy h1", ".hero-copy p", ".hero-footer"];
         records.push({ route: "landing", width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
           referenceBoxes: await positions(reference, heroSelectors), appBoxes: await positions(landing, heroSelectors) });
+        await captureFullPage(reference, landing, key, records.at(-1));
         await review.close();
       }
       if (requested?.includes("auth") || !requested) {
@@ -191,6 +199,21 @@ try {
         records.push({ route: "auth", width, height, theme, ref: key + "-ref.png", app: key + "-app.png",
           referenceBoxes: await positions(reference, ["h1", "#form-region"]),
           appBoxes: await positions(auth, ["h1", ".auth-panel"]) });
+        await captureFullPage(reference, auth, key, records.at(-1));
+        const authView = { page: auth, snapshot: (path) => auth.screenshot({ path }) };
+        for (const [state, button, heading] of [
+          ["signup", "Create an account", "Create your account"],
+          ["recovery", "Forgot password?", "Reset your password"],
+        ]) {
+          await auth.goto(app + "/workspace/question-bank");
+          if (theme === "dark" && await auth.getByRole("button", { name: "Dark mode" }).getAttribute("aria-pressed") !== "true") {
+            await auth.getByRole("button", { name: "Dark mode" }).click();
+          }
+          await auth.getByText(button, { exact: true }).click();
+          await auth.getByRole("heading", { name: heading, exact: true }).waitFor();
+          await reference.locator("#state").selectOption(state);
+          await capturePair("auth/" + state, width, height, theme, reference, authView, ["h1"]);
+        }
         await review.close();
       }
       for (const [source, slug] of screens) {
@@ -266,18 +289,40 @@ try {
           referenceBoxes: await positions(reference, landmarks[slug].map((mark) => Array.isArray(mark) ? mark[0] : mark)),
           appBoxes: await positions(view.page, landmarks[slug].map((mark) => Array.isArray(mark) ? mark[1] : mark)),
         });
+        await captureFullPage(reference, view.page, key, records.at(-1));
         if (populatedState && slug === "analytics") {
           await reference.locator('[data-analytics-metric="activity"]').evaluate((button) => button.click());
           await view.button("Activity").click();
           await capturePair("analytics/activity", width, height, theme, reference, view, [".analytics-trend", ".analytics-focus"]);
         }
         if (populatedState && slug === "question-bank") {
-          await reference.locator(".number-grid button").first().evaluate((button) => button.click());
-          await reference.locator("[data-bank-choice]").first().evaluate((button) => button.click());
-          await reference.locator('[data-bank-action="check"]').evaluate((button) => button.click());
+          await reference.evaluate((keys) => {
+            document.querySelector('[data-bank-action="selection"]').click();
+            const ids = [...document.querySelectorAll('[data-bank-number][data-locked="false"]')]
+              .slice(0, 30).map((button) => button.dataset.bankNumber);
+            if (ids.length !== 30) throw Error("The reference must allow selection of 30 questions.");
+            ids.forEach((number) => document.querySelector('[data-bank-number="' + number + '"]').click());
+            document.querySelector('[data-bank-action="selected-start"]').click();
+            ids.forEach((number, index) => {
+              const correct = index % 5 < [3, 4, 3, 4, 4, 5][Math.floor(index / 5)];
+              document.querySelector('[data-bank-question="' + index + '"]').click();
+              const key = keys[number];
+              const chosen = correct ? key : (key + 1) % document.querySelectorAll("[data-bank-choice]").length;
+              document.querySelector('[data-bank-choice="' + chosen + '"]').click();
+              document.querySelector('[data-bank-action="check"]').click();
+            });
+            document.querySelector('[data-bank-question="0"]').click();
+          }, bankKeys);
           await view.page.goto(app + "/workspace/question-bank?session=" + populatedState.practice);
           await view.page.locator(".practice-interior .quiz-sheet").waitFor();
           await capturePair("question-bank/checked", width, height, theme, reference, view, [".quiz-sheet", ".quiz-aside"]);
+          setVisualReview("legitimate server difference", "30 checked questions and five options. APP uses synthetic locally graded content and its assigned IDs.");
+          await reference.locator('[data-bank-question="3"]').evaluate((button) => button.click());
+          if (width <= 720) await view.page.locator(".quiz-progress-toggle").click();
+          await view.page.locator(".q-numbers button").nth(3).click();
+          await view.page.locator(".answer.wrong").waitFor();
+          await capturePair("question-bank/incorrect", width, height, theme, reference, view, [".quiz-sheet", ".quiz-aside"]);
+          setVisualReview("legitimate server difference", "An incorrect answer within a 30-question session. APP uses server-assigned option order.");
         }
         if (populatedState && slug === "mock-tests") {
           await reference.locator(".mock-feature [data-mock-start]").evaluate((button) => button.click());
@@ -297,12 +342,22 @@ try {
           await view.page.locator(".mock-result-lead").waitFor();
           await capturePair("mock-tests/result", width, height, theme, reference, view, [".mock-result-lead", ".mock-review-grid"]);
         }
-        if (populatedState && slug === "vocabulary" && activeVocabulary) {
+        if (populatedState && slug === "vocabulary") {
           await reference.locator('[data-vocab-mode="cards"]').evaluate((button) => button.click());
           await reference.locator('[data-vocab-action="start"]').evaluate((button) => button.click());
-          await view.page.goto(app + "/workspace/vocabulary?session=" + activeVocabulary.id);
-          await view.page.locator(".vocab-card").waitFor();
-          await capturePair("vocabulary/flashcard", width, height, theme, reference, view, [".vocab-card"]);
+          const deckLearner = await makeAccount();
+          await call(deckLearner, "start_vocab", { minutes: 5, mode: "cards", ...request() });
+          const deck = await call(deckLearner, "resume_vocab");
+          const deckView = await workspacePage(browser, app, deckLearner, width, height, "/workspace/vocabulary?session=" + deck.id);
+          try {
+            if (theme === "dark") await deckView.button("Dark mode").click();
+            await deckView.page.locator('.vocab-card[data-revealed="false"]').waitFor();
+            await capturePair("vocabulary/flashcard", width, height, theme, reference, deckView, [".vocab-card"]);
+            await reference.locator('[data-vocab-action="reveal"]').evaluate((button) => button.click());
+            await deckView.button("Show meaning").click();
+            await deckView.page.locator('.vocab-card[data-revealed="true"]').waitFor();
+            await capturePair("vocabulary/revealed", width, height, theme, reference, deckView, [".vocab-card", ".vocab-recall-actions"]);
+          } finally { await deckView.context.close(); }
         }
         } catch (cause) {
           console.error("Supplementary REF/APP state unavailable", slug, width, theme, cause.message.split("\n")[0]);

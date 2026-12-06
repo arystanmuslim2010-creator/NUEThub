@@ -1,3 +1,6 @@
+import { AdminRowActions } from "./AdminRowActions";
+import { AdminCatalogFilters } from "./AdminCatalogFilters";
+import type { CatalogFilters } from "../services/supabase/editorial";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect, useRef, useState } from "react";
@@ -46,6 +49,7 @@ function ContextField({ label, value, multiline, onChange }: {
 
 export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolean; initialDraft?: string }) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof listEditorialWords>>>(null);
+  const [filters, setFilters] = useState<CatalogFilters>({});
   const [cursor, setCursor] = useState<string>(null);
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>>(null);
   const [record, setRecord] = useState<EditorialWord>(null);
@@ -77,11 +81,11 @@ export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolea
 
   useEffect(() => {
     const operation = new AbortController();
-    Promise.all([listEditorialWords(cursor ?? undefined, operation.signal), getBankTaxonomy(operation.signal)])
+    Promise.all([listEditorialWords(cursor ?? undefined, operation.signal, filters), getBankTaxonomy(operation.signal)])
       .then(([words, terms]) => { if (!operation.signal.aborted) { setCatalog(words); setTaxonomy(terms); } })
       .catch((cause) => { if (!operation.signal.aborted) setError(cause instanceof Error ? cause.message : "Words could not be loaded."); });
     return () => operation.abort();
-  }, [cursor, reload]);
+  }, [cursor, reload, filters]);
 
   function id(payload: unknown) {
     const normalized = JSON.stringify(payload);
@@ -122,23 +126,25 @@ export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolea
           {btn(<>Add word {icon("plus", 14)}</>, () => open("edit"), "primary", { disabled: busy })}
         </div>
       </div>
-      <div className="line" />
+      <AdminCatalogFilters label="Search words" topics={taxonomy?.topics} total={catalog?.total}
+        onSearch={(criteria) => { setCatalog(null); setCursor(null); setFilters(criteria); setError(""); }} />
       {!panel && error && <p role="alert">{error} {btn("Retry", () => { setError(""); setReload((n) => n + 1); }, "outline smallbtn")}</p>}
       {!panel && notice && <p role="status">{notice}</p>}
       {!catalog ? <p role="status">Loading words…</p> : !catalog.items.length ? <p className="muted">No words on this page.</p> :
         <div className="tablewrap ad-list"><table role="table">
-          <thead role="rowgroup"><tr role="row"><th scope="col">Word</th><th scope="col">Level</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col">Word</th><th scope="col">Topic / access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody role="rowgroup">{catalog.items.map((word) => <tr role="row" key={word.id}>
-            <td><b>{word.term}</b></td><td>{word.level}</td><td>{word.access}</td>
+            <td><b>{word.term}</b><small className="ad-version">{word.definition}</small></td>
+            <td>{word.topic ?? "—"}<small className="ad-version">{word.level} · {word.access}</small></td>
             <td>{tag(word.status === "published" ? "Published" : word.status === "archived" ? "Archived" : "Draft",
-              word.status === "published" ? "good" : "warn")}{word.draft && word.status !== "draft" && tag("Draft revision")}</td>
-            <td><div className="row wraprow">
+              word.status === "published" ? "good" : "warn")}<small className="ad-version">{word.draft ? "Draft" : "Version"} {word.version}</small></td>
+            <td><AdminRowActions>
               {btn("Edit", () => open("edit", word), "outline smallbtn", { disabled: busy })}
               {btn("Preview", () => open("preview", word), "outline smallbtn", { disabled: busy })}
               {publisher && word.draft && btn("Publish", () => open("publish", word), "primary smallbtn", { disabled: busy })}
               {publisher && word.status === "published" &&
                 btn("Archive", () => open("archive", word), "danger smallbtn", { disabled: busy })}
-            </div></td>
+            </AdminRowActions></td>
           </tr>)}</tbody>
         </table></div>}
       <div className="row wraprow">

@@ -11,7 +11,10 @@ const reference = pathToFileURL(resolve("NUEThub_Redesign_Handoff/references/pri
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.NUETHUB_PLAYWRIGHT_MODULE ?? process.env.USERPROFILE + "/node_modules/playwright-core");
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({
+  executablePath: process.env.NUETHUB_CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
 try {
   for (const [name, url] of [["app", app], ["ref", reference]]) {
     const context = await browser.newContext({
@@ -23,7 +26,8 @@ try {
     const motion = page.locator(".hero-footer .motion-button");
     await motion.waitFor();
     await page.locator("canvas").first().waitFor();
-    if (name === "app" || await page.locator("html").getAttribute("data-theme") !== "dark") {
+    const dark = await page.locator("html").getAttribute("data-theme") === "dark";
+    if (!dark) {
       await page.locator(name === "app" ? ".masthead .appearance-button" : ".masthead .theme-toggle").click();
     }
     await page.waitForTimeout(800);
@@ -36,9 +40,14 @@ try {
     assert.equal(await motion.getAttribute("aria-pressed"), "false");
     await page.mouse.click(1150, 550);
     await page.waitForTimeout(850);
-    if (name === "app") await page.getByRole("link", { name: "Explore the approach" }).click();
-    else await page.mouse.wheel(0, 690);
+    await page.mouse.wheel(0, 690);
     await page.waitForTimeout(1100);
+    await page.mouse.wheel(0, -690);
+    await page.waitForTimeout(900);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(950);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(850);
     const video = page.video();
     await context.close();
     await video.saveAs(resolve(output, "diamonds-" + name + ".webm"));

@@ -71,7 +71,7 @@ export function StaffStudents({ owner }: { owner: boolean }) {
       <div><dt>Learner accounts</dt><dd>{summary.total}</dd></div>
       <div><dt>Effective Premium access</dt><dd>{summary.premium}</dd></div>
     </dl>}
-    <form className="stack" onSubmit={search}>
+    <form className="ad-student-filters stack" onSubmit={search}>
       <label className="field">Support reason
         <input name="purpose" required maxLength={300} placeholder="Why are you opening student records?" />
       </label>
@@ -87,15 +87,16 @@ export function StaffStudents({ owner }: { owner: boolean }) {
     {mfa && <RecentMfa onVerified={() => { setMfa(false); setError(""); }} />}
     {page && query && <>
       {page.items.length === 0 && <p role="status">No matching students.</p>}
-      {page.items.map((row) => <div className="ad-student-row row between" key={row.id} style={{ flexWrap: "wrap" }}>
+      {page.items.map((row) => <div className="ad-student-row" key={row.id}>
         <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <strong>{row.name || row.email || "Student"}</strong>
           {row.name && row.email && <div className="muted">{row.email}</div>}
-          <div className="small muted">{planLabel(row.plan)} · {row.status}</div>
         </div>
+        <div className="small muted">{planLabel(row.plan)}</div>
+        <div className="small muted">{row.status}</div>
         <button className="btn outline smallbtn" disabled={busy}
           onClick={() => void run(async () => setStudent(await getStudent(row.id, query.purpose)))}>
-          View profile
+          Open <span aria-hidden="true">↗</span>
         </button>
       </div>)}
       {(cursors.length > 0 || page.nextCursor) && <div className="row">

@@ -65,7 +65,7 @@ try {
   await ownerPage.button("Find students").click();
   await ownerPage.page.getByText(student.email, { exact: true }).waitFor();
   await ownerPage.snapshot(out + (staging ? "/stage-1440-list.png" : "/local-1440-list.png"));
-  await ownerPage.button("View profile").click();
+  await ownerPage.button("Open").click();
   const profile = ownerPage.page.getByRole("dialog", { name: "Student profile" });
   await profile.getByText("Learning progress").waitFor();
   const before = rpcData(await owner.client.rpc("admin_get_student", { target_account_id: student.id, purpose })).progress;
@@ -88,7 +88,7 @@ try {
   await openStudents(adminPage);
   await adminPage.page.getByLabel("Plan", { exact: true }).selectOption("premium");
   await adminPage.button("Find students").click();
-  await adminPage.button("View profile").click();
+  await adminPage.button("Open").click();
   const mobileProfile = adminPage.page.getByRole("dialog", { name: "Student profile" });
   await mobileProfile.getByText("Learning progress").waitFor();
   assert.equal(await mobileProfile.evaluate((dialog) => dialog.scrollTop), 0, "Profile opens at the top on mobile");

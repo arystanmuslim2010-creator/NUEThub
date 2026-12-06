@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { bar, btn, icon } from "../components/ui";
 import { DiamondField } from "../landing/DiamondField";
 import "./practice-interior.css";
@@ -33,6 +33,7 @@ export function PracticeView({ title, index, items, attempted, subject, topic, d
   selected, feedback, busy, readOnly, marked, onBack, onJump, onChoose, onCheck, onFinish, onBookmark, onReport, status,
 }: PracticeViewProps) {
   const last = index === items.length - 1;
+  const [progressOpen, setProgressOpen] = useState(false);
   return (
     <div className="wrap practice-interior">
       <header className="quiz-header"><div><h1>{questionLabel || title}</h1>
@@ -81,19 +82,25 @@ export function PracticeView({ title, index, items, attempted, subject, topic, d
             {onReport && <button disabled={busy} onClick={onReport}>{icon("flag", 15)} Report an issue</button>}
           </div>}
         </div>
-        <aside className="quiz-aside">
-              <h2>Session progress</h2>
+        <aside className="quiz-aside" data-expanded={progressOpen}>
+            <h2>Session progress</h2>
+            <button type="button" className="quiz-progress-toggle" aria-expanded={progressOpen}
+              aria-controls="practice-progress-grid" onClick={() => setProgressOpen(!progressOpen)}>
+              <span>{attempted} / {items.length} checked</span><span>{progressOpen ? "Hide questions" : "Show questions"}</span>
+            </button>
+            <div className="quiz-progress-grid" id="practice-progress-grid">
             <div className="q-numbers">
               {items.map((item, position) => (
                 <button key={item.id} className={"qnum " + (position === index ? "current" : item.tone)}
                   disabled={busy} aria-label={"Question " + (position + 1)}
-                  aria-current={position === index ? "step" : undefined} onClick={() => onJump(position)}>
+                  aria-current={position === index ? "step" : undefined} onClick={() => { onJump(position); setProgressOpen(false); }}>
                   {position + 1}
                 </button>
               ))}
             </div>
             <p>{attempted} / {items.length} checked</p>
             {bar(attempted / items.length * 100, true)}
+            </div>
             {onFinish && btn("Finish session", onFinish, "ghost finish", { disabled: busy })}
         </aside>
       </div>

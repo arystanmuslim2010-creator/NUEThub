@@ -120,7 +120,12 @@ html.nh-marketing body { margin: 0; }
   justify-content: space-between;
   gap: 12px;
 }
-.scroll-cue { font-size: 13px; }
+.scroll-cue { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; }
+.scroll-cue span { font-size: 20px; line-height: 1; }
+@media (min-width: 721px) {
+  .hero-footer .scroll-cue { position: absolute; left: 50%; transform: translateX(-50%); }
+  .hero-footer .motion-button { margin-left: auto; }
+}
 .landing-approach {
   display: grid;
   grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);

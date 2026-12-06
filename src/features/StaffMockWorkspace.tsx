@@ -1,3 +1,6 @@
+import { AdminRowActions } from "./AdminRowActions";
+import { AdminCatalogFilters } from "./AdminCatalogFilters";
+import type { CatalogFilters } from "../services/supabase/editorial";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect,useMemo,useRef,useState } from "react";
@@ -35,6 +38,7 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
   const [inputReview,setInputReview] = useState<Awaited<ReturnType<typeof previewMockImport>>>(null);
   const [preview,setPreview] = useState<Awaited<ReturnType<typeof getEditorialDraft>>>(null);
   const [cursor,setCursor] = useState<string>(null);
+  const [filters,setFilters] = useState<CatalogFilters>({});
   const [reload,setReload] = useState(0);
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
@@ -51,13 +55,13 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
   useEffect(() => {
     const operation = new AbortController();
     setLoading(true);
-    Promise.all([listEditorialMocks(cursor ?? undefined,operation.signal),getEditorialTaxonomy(operation.signal)])
+    Promise.all([listEditorialMocks(cursor ?? undefined,operation.signal,filters),getEditorialTaxonomy(operation.signal)])
       .then(([papers,taxonomy]) => {
         if (!operation.signal.aborted) { setCatalog(papers);setFormats(taxonomy.formats.filter(({ status }) => status === "published")); }
       }).catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  },[cursor,reload]);
+  },[cursor,reload,filters]);
 
   function run(operation: () => Promise<void>) {
     if (lock.current) return;
@@ -125,20 +129,26 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
     <div className="ad-catalog stack">
       <div className="ad-head row between wraprow"><h2>Mock builder</h2>
         {btn(<>New mock {icon("plus",14)}</>,() => { setPaper(null);show("create"); },"primary",{ disabled: unavailable || !formats.length })}</div>
+      <AdminCatalogFilters label="Search mock papers" total={loading ? undefined : catalog?.total}
+        onSearch={(criteria) => { setCursor(null); setFilters(criteria); setError(""); }} />
       {!panel && status}
       {loading ? <p role="status">Loading mock papers…</p> : !catalog?.items.length ? <p className="empty">No mock papers.</p> :
         <div className="tablewrap ad-list"><table role="table">
-          <thead role="rowgroup"><tr role="row"><th scope="col">Paper</th><th scope="col">Kind</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col">Paper</th><th scope="col">Type / access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
           <tbody role="rowgroup">{catalog.items.map((row) => <tr role="row" key={row.id}>
-            <td>{row.title}</td><td>{row.kind}</td><td>{row.access}</td><td>{tag(row.status,row.status === "published" ? "good" : "warn")}</td>
-            <td><div className="row wraprow">
+            <td><b>{row.title}</b><small className="ad-version">{row.sections} sections · {row.questions} questions · {row.seconds / 60} min</small></td>
+            <td>{row.kind === "full" ? "Full paper" : "Section test"}<small className="ad-version">{row.access}
+              {row.preview && " · Free preview live"}</small></td>
+            <td>{tag(row.status,row.status === "published" ? "good" : "warn")}
+              <small className="ad-version">{row.draft ? "Draft" : "Version"} {row.version}</small></td>
+            <td><AdminRowActions>
               {btn("Edit",() => loadPaper(row.id,"edit"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Preview",() => loadPaper(row.id,"preview"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Import paper",() => loadPaper(row.id,"import"),"outline smallbtn",{ disabled: unavailable || row.status === "archived" })}
               {publisher && btn("Publish",() => loadPaper(row.id,"publish"),"primary smallbtn",{ disabled: unavailable })}
               {publisher && row.status === "published" && btn("Review archive",() => loadPaper(row.id,"archive"),
                 "danger smallbtn",{ disabled: unavailable })}
-            </div></td>
+            </AdminRowActions></td>
           </tr>)}</tbody>
         </table></div>}
       <div className="row wraprow">

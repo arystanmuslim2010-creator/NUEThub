@@ -33,7 +33,9 @@ const browser = await browserQa();
 const report = { browser: browser.version(), viewports: [1440,768,390] };
 
 async function publish(staff, term) {
-  await staff.page.getByRole("row").filter({ hasText: term }).getByRole("button", { name: "Publish", exact: true }).click();
+  const row = staff.page.getByRole("row").filter({ hasText: term });
+  await row.locator("summary").click();
+  await row.getByRole("button", { name: "Publish", exact: true }).click();
   const dialog=staff.page.getByRole("dialog",{name:"Publish vocabulary word"});
   assert.equal(await dialog.getByLabel("Reason for sensitive changes").isVisible(),false);
   await dialog.getByRole("button",{name:"Publish",exact:true}).click();
@@ -56,12 +58,14 @@ try {
     ["Source","Synthetic QA"], ["License","Synthetic"], ["Prompt","A sample ___ sentence"], ["Option 1","Correct option"],
     ["Option 2","Wrong option"], ["Option 3","Three"], ["Option 4","Four"], ["Explanation","Context feedback from the server."],
   ]) await staff.page.getByLabel(field,{ exact:true }).fill(value);
-  await staff.page.locator('select[name="access"]').selectOption("free");
+  await staff.page.getByRole("dialog").locator('select[name="access"]').selectOption("free");
   await staff.page.getByRole("combobox",{name:/Correct option/}).selectOption({ label:"Option 1" });
   await staff.page.getByLabel("Rights confirmed for publication").check();
   await staff.button("Save draft").click();
   await staff.page.getByText("Vocabulary draft saved.",{exact:true}).waitFor();
-  await staff.page.getByRole("row").filter({hasText:freeTerm}).getByRole("button",{name:"Preview",exact:true}).click();
+  const newWord = staff.page.getByRole("row").filter({ hasText: freeTerm });
+  await newWord.locator("summary").click();
+  await newWord.getByRole("button",{name:"Preview",exact:true}).click();
   await staff.page.getByText("Staff preview · no learner progress is recorded").waitFor();
   await staff.snapshot(output+"/1440-staff-word.png");
   await staff.button("Close").click();
@@ -85,13 +89,13 @@ try {
   await desktop.page.getByRole("heading",{name:"What to work on next"}).waitFor();
   await desktop.snapshot(output+"/1440-dashboard.png");
   await desktop.go("Vocabulary");
-  await desktop.page.getByRole("row").getByText(freeTerm,{exact:true}).waitFor();
+  await desktop.page.locator(".vocab-word-row").getByText(freeTerm,{exact:true}).waitFor();
   assert.equal(await desktop.page.getByText(paidTerm,{exact:true}).count(),0);
   assert.equal(await desktop.page.getByRole("radio",{name:"10 minutes"}).isEnabled(),false);
   await desktop.button("Start session").click();
   await desktop.page.getByRole("heading",{name:"Flashcards",level:1,exact:true}).waitFor();
   const opacity=await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity);
-  await desktop.button("Flip vocabulary card").click();
+  await desktop.button("Show meaning").click();
   await desktop.button("Word meaning").waitFor();
   assert.equal(await desktop.page.locator(".flashcard").evaluate((el)=>getComputedStyle(el).opacity),opacity);
   await desktop.button("Known").click();
@@ -124,7 +128,7 @@ try {
   assert.equal(after.position,1);
   report.crossDeviceResume=true;
   await mobile.snapshot(output+"/390-vocabulary-dark.png");
-  await mobile.button("Flip vocabulary card").click();
+  await mobile.button("Show meaning").click();
   await mobile.button("Still learning").click();
   await mobile.page.getByRole("heading",{name:"Session complete",exact:true}).waitFor();
   assert.equal((await call(free,"vocab_summary")).learned,1);
@@ -140,7 +144,7 @@ try {
 
   const paid=await workspacePage(browser,app,premium,1440,1000);
   await paid.go("Vocabulary");
-  await paid.page.getByRole("row").getByText(paidTerm,{exact:true}).waitFor();
+  await paid.page.locator(".vocab-word-row").getByText(paidTerm,{exact:true}).waitFor();
   assert.equal(await paid.page.getByRole("radio",{name:"10 minutes"}).isEnabled(),true);
   await paid.page.getByRole("radio",{name:"10 minutes"}).check();
   await paid.button("Start session").click();
@@ -151,7 +155,7 @@ try {
   for(let index=0;index<3;index++) {
     await paid.page.getByText(new RegExp("10-minute session · "+(index+1)+" of 3")).waitFor();
     assert.equal(await paid.button("Check answer").count(),0);
-    await paid.button("Flip vocabulary card").click();
+    await paid.button("Show meaning").click();
     await paid.button(index===0?"Known":"Still learning").click();
   }
   await paid.page.getByRole("heading",{name:"Vocabulary test",exact:true}).waitFor();
@@ -179,9 +183,9 @@ try {
   const tablet=await workspacePage(browser,app,free,768,950);
   await tablet.page.locator("html.dark").waitFor();
   await tablet.go("Vocabulary");
-  await tablet.page.getByRole("row").getByText(freeTerm,{exact:true}).waitFor();
-  await tablet.page.locator("tbody").getByText("Known",{exact:true}).waitFor();
-  await tablet.page.locator("tbody").getByText("Still learning",{exact:true}).waitFor();
+  await tablet.page.locator(".vocab-word-row").getByText(freeTerm,{exact:true}).waitFor();
+  await tablet.page.locator(".vocab-word-list").getByText("Known",{exact:true}).waitFor();
+  await tablet.page.locator(".vocab-word-list").getByText("Still learning",{exact:true}).waitFor();
   await tablet.snapshot(output+"/768-vocabulary-dark.png");
   report.themePersisted=true;
 } finally {

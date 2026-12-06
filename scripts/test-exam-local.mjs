@@ -53,6 +53,7 @@ try {
   await staff.page.getByText("Authenticator verified for this session.").waitFor();
   await staff.go("Mock Tests");
   const row=staff.page.getByRole("row").filter({hasText:title});
+  await row.locator("summary").click();
   await row.getByRole("button",{name:"Import paper",exact:true}).click();
   await staff.page.getByLabel("CSV or JSON file").setInputFiles({
     name:"full-mock.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({sections})),
@@ -63,6 +64,7 @@ try {
   await staff.button("Create mock draft").click();
   await staff.page.getByText("Mock draft imported.").waitFor();
   result.imports=60;
+  await row.locator("summary").click();
   await row.getByRole("button",{name:"Publish",exact:true}).click();
   const dialog=staff.page.getByRole("dialog",{name:"Publish mock"});
   await staff.snapshot(output+"/1440-staff-review.png");

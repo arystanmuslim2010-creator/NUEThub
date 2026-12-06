@@ -269,7 +269,8 @@ function ExamResultView({ id,title,onBack }: { id: string; title: string; onBack
       filter === "flagged" && item.flagged || filter === "skipped" && item.choice === null);
   const selected = filtered.find(({ item }) => item.id === selection)?.item ?? filtered[0]?.item;
   return <div className="wrap exam-interior exam-review">
-    <h1 className="exam-review-title">Your results</h1>
+    <div className="page-head"><h1>Mock Tests</h1></div>
+    <h2 className="exam-review-title">Your results</h2>
     {error && <p className="notice" role="alert">{error} {btn("Reload",() => { setError(""); setReload((key) => key+1); },"outline smallbtn")}</p>}
     {!result && !error && <p role="status">Loading results…</p>}
     {result && <>
@@ -283,7 +284,7 @@ function ExamResultView({ id,title,onBack }: { id: string; title: string; onBack
       <div className="mock-result-sections">{result.sections.map((section) => <div key={section.title}>
         <h3>{section.title}</h3>
         <div className="mock-score">{section.correct} <small>/ {section.total}</small></div>
-        {bar(section.correct / section.total * 100,true)}
+        {bar(section.correct / section.total * 100)}
         <p>{section.answered} answered · {section.skipped} unanswered</p>
       </div>)}</div>
       <section>

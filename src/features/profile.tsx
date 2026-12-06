@@ -8,8 +8,9 @@ import { transportApiError } from "../services/supabase/apiError";
 import { BillingControls } from "./BillingControls";
 import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 
-export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyChange }: {
+export function ProfilePage({ account, email, onAccount, onReload, onSignOut, onDirtyChange }: {
   account: WorkspaceAccount;
+  email?: string;
   onAccount: (account: WorkspaceAccount) => void;
   onReload: () => void;
   onSignOut: () => void;
@@ -118,6 +119,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
             </div>
             <div>
               <h2>{name}</h2>
+              {email && <p className="small muted profile-email">{email}</p>}
               <p className="small muted">{planName} plan</p>
             </div>
           </div>
@@ -194,7 +196,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
               {[false, true].map((dark) => <button className="btn outline" key={String(dark)}
                 aria-pressed={profile.dark_theme === dark} disabled={saving || dirty || !!pending.current}
                 onClick={() => { if (profile.dark_theme !== dark) void save({ dark_theme: dark }); }}>
-                <span aria-hidden="true" className={dark ? "theme-dark" : "theme-light"} />
+                <span aria-hidden="true" className={dark ? "theme-dark" : "theme-light"}><i /><i /></span>
                 {dark ? "Dark" : "Light"}
               </button>)}
             </div>
@@ -213,6 +215,7 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
           </section>
           <section>
             <h2>Account &amp; security</h2>
+            {email && <p className="small muted profile-email">{email}</p>}
             <button className="btn outline" onClick={onSignOut}>Sign out</button>
           </section>
           <section className="stack">

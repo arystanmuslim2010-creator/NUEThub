@@ -35,13 +35,15 @@ export async function parseWordImport(file: File): Promise<Json[]> {
   return rows;
 }
 
-export async function listEditorialWords(after_id?: string, signal?: AbortSignal) {
-  const result = fields(await rpc("admin_word_list", { after_id }, signal));
+export async function listEditorialWords(after_id?: string, signal?: AbortSignal, filters?: import("./editorial").CatalogFilters) {
+  const result = fields(await rpc("admin_media_catalog", { collection: "word", after_id, ...filters }, signal));
   if (!Array.isArray(result.items)) throw new Error("The word library could not be loaded.");
-  return { next: result.next_cursor as string | null, items: result.items.map((value) => {
+  return { total: Number(result.total), next: result.next_cursor as string | null, items: result.items.map((value) => {
     const row = fields(value);
-    return { id: String(row.id), term: String(row.term), access: String(row.access_tier), level: String(row.level),
-      status: String(row.status), revision: Number(row.change_revision), draft: typeof row.draft_version_id === "string" };
+    const metadata = fields(row.metadata);
+    return { id: String(row.id), term: String(row.title), access: String(row.access_tier), level: String(metadata.level),
+      definition: String(metadata.definition), topic: typeof metadata.topic === "string" ? metadata.topic : null,
+      status: String(row.status), revision: Number(row.change_revision), version: Number(row.version_no), draft: typeof row.draft_version_id === "string" };
   }) };
 }
 

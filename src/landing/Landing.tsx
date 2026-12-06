@@ -40,7 +40,7 @@ export function Landing({ onOpenWorkspace }: { onOpenWorkspace: (page?: Page) =>
           <button className="landing-primary" type="button" onClick={() => onOpenWorkspace()}>Start preparing <span aria-hidden="true">↗</span></button>
         </div>
         <div className="hero-footer">
-          <a href="#approach" className="scroll-cue">Explore the approach</a>
+          <a href="#approach" className="scroll-cue">Explore the approach<span aria-hidden="true">↓</span></a>
           <button type="button" className="motion-button" aria-label={paused ? "Resume motion" : "Pause motion"}
             aria-pressed={paused} onClick={() => setPaused(!paused)}>
             <span aria-hidden="true">{paused ? "▷" : "Ⅱ"}</span> Motion
