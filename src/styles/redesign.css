@@ -681,7 +681,7 @@ html:has(.workspace-drawer[open]) { overflow: hidden; }
 .ad-head p { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 8px 0 0; }
 .ad-catalog .ad-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ad-catalog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 15px; }
-.ad-catalog-filters :is(input,select) { min-width: 0; max-width: 100%; border-radius: 12px; }
+.ad-catalog-filters :is(input,select) { min-width: 0; max-width: 100%; min-height: 43px; border: 1px solid var(--line); border-radius: 12px; background: var(--redesign-panel); color: var(--ink); }
 .ad-catalog-filters input { flex: 1 0 185px; }
 .ad-list tr > :is(th,td) { border-bottom: 1px solid var(--line); padding: 13px 8px; }
 .ad-list th { color: var(--muted); font-size: 11px; font-weight: 400; }
@@ -698,6 +698,7 @@ html:has(.workspace-drawer[open]) { overflow: hidden; }
 .ad-row-action-list > :is(.primary,.danger) { border: 1px solid var(--line); background: transparent; color: var(--ink); }
 .ad-version { display: block; color: var(--muted); }
 .ad-archive-dialog > h2 { font-weight: 500; }
+.ad-archive-dialog::backdrop { background: #19140999; }
 .ad-dialog-actions { justify-content: flex-end; gap: 8px; }
 .admin-catalogue .ad-filters input { background: var(--redesign-panel); color: var(--ink); }
 .ad-list input, .ad-catalog .ad-head input { border-radius: 12px; min-height: 42px; }
@@ -771,11 +772,13 @@ html:has(.workspace-drawer[open]) { overflow: hidden; }
   .admin-policy-plans { grid-template-columns: minmax(0,1fr); gap: 15px; }
   .admin-policy-plans .ad-surface { padding: 20px 19px; }
   .ad-editor-layout { grid-template-columns: minmax(0,1fr); grid-template-areas: "inspector" "content"; gap: 15px; }
+  .admin-settings .ad-editor-layout { grid-template-areas: "content" "inspector"; }
   .ad-editor-layout .ad-surface { border-radius: 22px; padding: 18px 16px; }
   .ad-list table, .ad-list tbody { display: block; width: 100%; min-width: 0; }
   .ad-list thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   .ad-list tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(60px, .65fr) auto; gap: 5px 8px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
-  .ad-list tr > td { width: auto; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .ad-list tr > td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .ad-list tr > td:nth-child(n) { width: auto; }
   .ad-list tr > td:first-child { grid-row: 1/3; }
   .ad-list tr > td:nth-child(2) { grid-column: 2; grid-row: 2; }
   .ad-list tr > td:nth-child(3) { grid-column: 2; grid-row: 1; }

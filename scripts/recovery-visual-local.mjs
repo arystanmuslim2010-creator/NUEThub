@@ -20,6 +20,9 @@ const requested = process.env.NUETHUB_VISUAL_ROUTES?.split(",");
 const matchStudentPlan = process.env.NUETHUB_VISUAL_MATCH_PLAN === "1";
 const populated = process.env.NUETHUB_VISUAL_POPULATED === "1";
 const fullPages = process.env.NUETHUB_VISUAL_FULL_PAGE === "1";
+const requestedWidths = process.env.NUETHUB_VISUAL_WIDTHS?.split(",").map(Number);
+const sizes = [[320, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]];
+const viewports = sizes.filter(([width]) => requestedWidths ? requestedWidths.includes(width) : width === 1440 || width === 390);
 assert(!(matchStudentPlan && populated), "The expanded visual fixture uses the Premium plan");
 if (populated) assert.equal(process.env.NUETHUB_QA_ISOLATE, "final");
 const screens = requested ? allScreens.filter(([, slug]) => requested.includes(slug)) : allScreens;
@@ -136,7 +139,7 @@ async function capturePair(route, width, height, theme, reference, view, selecto
 }
 
 try {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [width, height] of viewports.toSorted(([first], [second]) => second - first)) {
     const student = await workspacePage(browser, app, learner, width, height);
     const admin = await workspacePage(browser, app, staff, width, height, "/workspace/admin/overview");
     await admin.button("Verify with authenticator").click();
