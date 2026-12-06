@@ -113,7 +113,7 @@ try {
   await mobile.snapshot(output+"/390-exam.png");
   await mobile.button("Submit section").click();
   await mobile.button("Confirm").click();
-  await mobile.page.getByRole("heading",{name:"Ready for the next section?"}).waitFor();
+  await mobile.page.getByRole("heading",{name:"Section complete."}).waitFor();
   assert.equal(await mobile.page.getByText("Answer details released after finalization.").count(),0);
   await mobile.button("Start next section").click();
   await mobile.page.getByRole("heading",{name:"Critical Thinking & Problem Solving",exact:true}).waitFor();

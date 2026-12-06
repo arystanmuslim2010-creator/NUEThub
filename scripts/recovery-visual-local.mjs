@@ -118,6 +118,8 @@ const browser = await browserQa();
 const records = [];
 async function capturePair(route, width, height, theme, reference, view, selectors) {
   const key = [route.replaceAll("/", "-"), width, theme].join("-");
+  await reference.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await view.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await reference.evaluate(() => document.fonts.ready);
   await view.page.evaluate(() => document.fonts.ready);
   await reference.screenshot({ path: resolve(output, key + "-ref.png") });
@@ -206,6 +208,7 @@ try {
           await reference.locator("html").evaluate((root) => { root.dataset.theme = "dark"; });
         }
         assert.equal(await reference.locator("html").getAttribute("data-theme"), theme);
+        await reference.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
         await reference.evaluate(() => document.fonts.ready);
         await reference.screenshot({ path: resolve(output, key + "-ref.png") });
 

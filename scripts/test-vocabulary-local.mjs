@@ -85,7 +85,7 @@ try {
   await desktop.page.getByRole("heading",{name:"What to work on next"}).waitFor();
   await desktop.snapshot(output+"/1440-dashboard.png");
   await desktop.go("Vocabulary");
-  await desktop.page.getByText(freeTerm,{exact:true}).waitFor();
+  await desktop.page.getByRole("row").getByText(freeTerm,{exact:true}).waitFor();
   assert.equal(await desktop.page.getByText(paidTerm,{exact:true}).count(),0);
   assert.equal(await desktop.page.getByRole("radio",{name:"10 minutes"}).isEnabled(),false);
   await desktop.button("Start session").click();
@@ -140,7 +140,7 @@ try {
 
   const paid=await workspacePage(browser,app,premium,1440,1000);
   await paid.go("Vocabulary");
-  await paid.page.getByText(paidTerm,{exact:true}).waitFor();
+  await paid.page.getByRole("row").getByText(paidTerm,{exact:true}).waitFor();
   assert.equal(await paid.page.getByRole("radio",{name:"10 minutes"}).isEnabled(),true);
   await paid.page.getByRole("radio",{name:"10 minutes"}).check();
   await paid.button("Start session").click();

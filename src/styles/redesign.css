@@ -43,6 +43,7 @@
 }
 
 .redesign-public-dark .auth-shell { color-scheme: dark; }
+html:has(.workspace-shell) { background-color: var(--redesign-page); }
 
 .workspace-shell:not(.rail-expanded) .workspace-rail .workspace-navigation a span {
   position: absolute;
@@ -708,6 +709,7 @@ html:has(.workspace-drawer[open]) { overflow: hidden; }
 .ad-editor-layout .ad-builder-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .ad-editor-layout .ad-context { min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
 .admin-settings .ad-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.admin-settings .ad-pair > :first-child { grid-column: 1 / -1; }
 .admin-settings .ad-revision > strong { display: block; margin: 8px 0; font-size: 25px; }
 .admin-audit-filter { max-width: 280px; }
 .accuracy-story .analytics-controls { justify-content: space-between; gap: 12px; margin-bottom: 22px; }
@@ -725,9 +727,13 @@ html:has(.workspace-drawer[open]) { overflow: hidden; }
 .admin-catalogue .ad-filters input { flex: 1; min-width: min(100%,12rem); min-height: 43px; border-radius: 12px; }
 .admin-catalogue .ad-list td:last-child .wraprow { justify-content: flex-end; }
 @media(max-width:620px) {
-  .admin-settings .ad-pair { grid-template-columns: minmax(0,1fr); }
+  .admin-settings .ad-pair { gap: 8px; }
   .admin-catalogue .ad-list td:last-child .wraprow { justify-content: flex-start; }
+  .accuracy-story .analytics-selects { width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .accuracy-story .analytics-selects .field, .accuracy-story .analytics-selects select { min-width: 0; }
+  .accuracy-story .analytics-selects select { width: 100%; padding-inline: 8px; font-size: 12px; text-overflow: ellipsis; }
 }
+@media(max-width:360px) { .admin-settings .ad-pair { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:720px) {
   .analytics-hero { grid-template-columns: minmax(0,1fr); }
   .analytics-hero .analytics-trend { padding: 24px 20px 16px; }
