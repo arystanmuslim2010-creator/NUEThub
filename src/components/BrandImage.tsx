@@ -3,10 +3,11 @@ import { useId } from "react";
 const localBrand = import.meta.glob<string>("../assets/nuethub-owner-logo.webp", {
   eager: true, import: "default", query: "?inline",
 });
+const ownerPreview = import.meta.env.DEV || import.meta.env.VITE_NUETHUB_OWNER_BRAND === "1";
 
 export function BrandImage({ compact = false }: { compact?: boolean }) {
   const filter = useId();
-  const logo = import.meta.env.VITE_NUETHUB_OWNER_BRAND === "1" ? localBrand["../assets/nuethub-owner-logo.webp"] : undefined;
+  const logo = ownerPreview ? localBrand["../assets/nuethub-owner-logo.webp"] : undefined;
   return logo ? <span className={compact ? "brand-image brand-monogram" : "brand-image"}>
     <svg width="0" height="0" aria-hidden="true" className="brand-filter">
       <filter id={filter} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix"

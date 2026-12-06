@@ -6,8 +6,8 @@ import { rpc } from "../services/supabase/rpc";
 
 type Entry = { id: string; actor: string | null; action: string; kind: string; resource: string; date: string };
 
-export function AdminActivity({ heading = "Recent activity", allowVerification = false }: {
-  heading?: string; allowVerification?: boolean;
+export function AdminActivity({ heading = "Recent activity", allowVerification = false, limit = 20 }: {
+  heading?: string; allowVerification?: boolean; limit?: number;
 }) {
   const [entries, setEntries] = useState<Entry[]>(null);
   const [attempt, setAttempt] = useState(0);
@@ -40,16 +40,16 @@ export function AdminActivity({ heading = "Recent activity", allowVerification =
   }, [attempt]);
 
   return <section className="admin-activity stack">
-    <div className="row between wraprow">
+    <div className="admin-section-head row between wraprow">
       <h2>{heading}</h2>
       {entries && <button className="btn outline smallbtn" onClick={reload}>Refresh</button>}
     </div>
     {error ? <p role="alert">{error} {!mfa && <button className="btn outline smallbtn" onClick={reload}>Retry</button>}</p> :
       !entries ? <p role="status">Loading content activity…</p> : !entries.length ? <p>No content activity recorded.</p> : (
-        <ul className="admin-archive-list">{entries.map((entry) => <li key={entry.id}>
+        <ul className="admin-activity-list">{entries.slice(0, limit).map((entry) => <li className="admin-activity-row" key={entry.id}>
+          <i aria-hidden="true" />
           <div><strong>{entry.action.replace(/[._]/g, " ")}</strong>
-            <small>{entry.kind} · {entry.resource}</small></div>
-          <span title={entry.actor ?? undefined}>{entry.actor ? "Staff " + entry.actor.slice(0, 8) : "System"}</span>
+            <small title={entry.resource}>{entry.kind} · {entry.actor ? "Staff " + entry.actor.slice(0, 8) : "System"}</small></div>
           <time dateTime={entry.date}>{new Date(entry.date).toLocaleString()}</time>
         </li>)}</ul>
       )}

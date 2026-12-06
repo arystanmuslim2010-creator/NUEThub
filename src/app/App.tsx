@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { header, icon } from "../components/ui";
+import { header } from "../components/ui";
+import { WorkshopIcon } from "../components/WorkshopIcon";
 import { BrandImage } from "../components/BrandImage";
 import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
@@ -24,8 +25,8 @@ const Analytics = lazy(async () => ({ default: (await import("../pages/Analytics
 const Vocabulary = lazy(async () => ({ default: (await import("../features/vocabulary")).Vocabulary }));
 const StaffVocabulary = lazy(async () => ({ default: (await import("../features/StaffVocabulary")).StaffVocabulary }));
 const StaffStudents = lazy(async () => ({ default: (await import("../features/StaffStudents")).StaffStudents }));
-const navIcons = { dashboard: "chart", overview: "chart", path: "target", bank: "book", mocks: "clock",
-  analytics: "chart", vocab: "vocab", profile: "settings", students: "brain", archive: "bookmark", settings: "settings" };
+const navIcons = { dashboard: "dashboard", overview: "dashboard", path: "practice", bank: "bank", mocks: "mock",
+  analytics: "analytics", vocab: "vocabulary", profile: "profile", students: "profile", archive: "archive", settings: "settings" } as const;
 
 export function App({ account, route, address, onSignOut, onAccount, onReload, error }: {
   account: WorkspaceAccount;
@@ -136,13 +137,13 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           : studentHref({ page: section as StudentDestination["page"] });
         return <a key={section} href={destinationHref}
           className={active === section ? "active" : undefined}
-          aria-current={active === section ? "page" : undefined} title={text}
+          aria-current={active === section ? "page" : undefined} title={text} aria-label={text}
           onClick={(event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             if (drawer.current?.open) drawer.current.close();
             navigateWorkspace(destinationHref);
-          }}>{icon(navIcons[section], 21)}<span>{text}</span></a>;
+          }}><WorkshopIcon name={navIcons[section]} /><span>{text}</span></a>;
       })}
     </nav>;
   }
@@ -160,34 +161,43 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
         </button>
         <button type="button" className="rail-toggle" aria-expanded={expanded} aria-controls="desktop-navigation"
           aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
-          onClick={() => setExpanded(!expanded)}>{icon(expanded ? "back" : "arrow", 19)}</button>
+          onClick={() => setExpanded(!expanded)}><WorkshopIcon name={expanded ? "panel" : "expand"} /></button>
         {navigation("desktop-navigation")}
         <button className="account rail-profile" type="button" onClick={() => navigate({ page: "profile" })} aria-label="Profile">
-          {initials || icon("settings")}
+          {initials || <WorkshopIcon name="profile" />}
         </button>
       </aside>
       <dialog className="workspace-drawer" aria-label="Workspace navigation" id="mobile-navigation"
         ref={drawer} onClose={() => setDrawerOpen(false)}
         onClick={(event) => { if (event.target === event.currentTarget) drawer.current?.close(); }}>
         <div className="drawer-content">
-          <button type="button" className="rail-toggle" aria-label="Close navigation" onClick={() => drawer.current?.close()}>
-            {icon("x", 20)}
-          </button>
+          <div className="drawer-brand-row">
+            <button className="brand" type="button" onClick={() => {
+              drawer.current?.close();
+              if (admin) navigateWorkspace(adminHref("overview"));
+              else navigate({ page: "dashboard" });
+            }}><BrandImage /></button>
+            <button type="button" className="rail-toggle" aria-label="Close navigation" onClick={() => drawer.current?.close()}>
+              <WorkshopIcon name="close" />
+            </button>
+          </div>
           {navigation("drawer-navigation")}
         </div>
       </dialog>
       <header className="top">
         <div className="wrap top-inner">
-          <button className="btn outline mobile-menu" type="button" aria-expanded={drawerOpen}
-            aria-controls="mobile-navigation" onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>Menu</button>
+          <button className="mobile-menu" type="button" aria-expanded={drawerOpen} aria-label="Menu"
+            aria-controls="mobile-navigation" onClick={() => { drawer.current?.showModal(); setDrawerOpen(true); }}>
+            <WorkshopIcon name="menu" /></button>
           <span className="workspace-context">{label}</span>
           <div className="top-tools">
             {staff && <button className="btn smallbtn" id="workspace"
               onClick={() => navigateWorkspace(admin ? lastStudentAddress.current : adminHref("overview"))}>
-              {admin ? "Student" : "Admin"}
+              {admin ? "Student" : "Admin"} <span aria-hidden="true">⇄</span>
             </button>}
             <button className="appearance-button" type="button" aria-label="Dark mode"
-              aria-pressed={account.profile.dark_theme} disabled={changingTheme || profileBusy} onClick={() => void changeTheme()}>{icon("sun", 18)}</button>
+              aria-pressed={account.profile.dark_theme} disabled={changingTheme || profileBusy} onClick={() => void changeTheme()}>
+              <WorkshopIcon name={account.profile.dark_theme ? "sun" : "moon"} /></button>
             <button className="account" onClick={() => navigate({ page: "profile" })} aria-label="Profile">
               {initials || "N."}
             </button>
@@ -234,10 +244,10 @@ export function App({ account, route, address, onSignOut, onAccount, onReload, e
           </Suspense>
         ) : (
           <div className="wrap">
-            {header(admin ? "Administration" : "Preparation workspace", admin && active === "overview" ? "Content Studio" : label, "")}
+            <div className={admin && active === "overview" ? "page-head studio-heading" : "page-head"}><h1>{label}</h1></div>
             {admin && active === "overview" ? <Suspense fallback={<p role="status">Loading Content Studio…</p>}>
-              <AdminStudio publisher={publisher} reports={<Suspense fallback={<p role="status">Loading reports…</p>}>
-                <StaffBankWorkspace publisher reportsOnly />
+              <AdminStudio publisher={publisher} reports={(refresh) => <Suspense fallback={<p role="status">Loading reports…</p>}>
+                <StaffBankWorkspace publisher reportsOnly onReportsChanged={refresh} />
               </Suspense>} />
             </Suspense> : admin && active === "settings" && publisher
               ? <Suspense fallback={<p role="status">Loading settings…</p>}>

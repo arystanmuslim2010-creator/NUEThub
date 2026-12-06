@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { bar, btn, header, metric, tag } from "../components/ui";
+import { bar, btn, metric, tag } from "../components/ui";
+import { DiamondField } from "../landing/DiamondField";
+import { WorkshopIcon } from "../components/WorkshopIcon";
 import { ApiError } from "../services/supabase/apiError";
 import { getBankTaxonomy } from "../services/supabase/practice";
 import { getAnalytics, mockKindLabel } from "../services/supabase/progress";
@@ -59,14 +61,19 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
   const y = (score: number) => 151 - score * 1.35;
   const trendPath = accuracyTrend.map((score, index) => score === null ? "" :
     (index > 0 && accuracyTrend[index - 1] !== null ? "L" : "M") + x(index) + " " + y(score)).join(" ");
+  const focusTopic = data?.topics.filter((item) => item.evidence > 0)
+    .sort((a, b) => a.correct / a.evidence - b.correct / b.evidence || b.evidence - a.evidence)[0];
+  const focusSubject = data?.subjects.filter((item) => item.evidence > 0)
+    .sort((a, b) => a.correct / a.evidence - b.correct / b.evidence || b.evidence - a.evidence)[0];
+  const focus = focusTopic ?? focusSubject;
   const formatDay = (date: string, options: Intl.DateTimeFormatOptions) =>
     new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...options });
 
   return <div className="wrap accuracy-story">
-    {header("Performance insights", "Analytics", "Understand what you know, where you lose points, and what to practice next.")}
+    <div className="page-head"><h1>Analytics</h1></div>
     {error && <p role="alert">{error} {btn("Retry", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
     {loading && <p role="status">Loading Analytics…</p>}
-    {advanced && <div className="card row wraprow">
+    {advanced && <div className="analytics-controls row wraprow">
       <label className="field">Period<select value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
         {[7, 30, 90].map((days) => <option key={days} value={days}>Last {days} days</option>)}
       </select></label>
@@ -85,10 +92,11 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
       </select></label>
     </div>}
     {data && <>
-      <div className="section main-split accuracy-lead">
-          <section className="card accuracy-chart">
+      <div className="main-split accuracy-lead analytics-hero">
+          <section className="accuracy-chart analytics-trend">
+            <div className="analytics-art" aria-hidden="true"><DiamondField still /></div>
             <h2>First-attempt accuracy</h2>
-            <div className="accuracy-value">{data.firstAccuracy === null ? "—" : data.firstAccuracy + "%"}</div>
+            <div className="accuracy-value analytics-big">{data.firstAccuracy === null ? "—" : <>{data.firstAccuracy}<small>%</small></>}</div>
             <p className="small muted">{data.firstCount} first attempts</p>
             <p className="small muted">Correct answers out of first attempts, by {bucket === 1 ? "day" : "date group"}.</p>
             {!chart.some((point) => point.evidence > 0) ? <p className="empty">No first-attempt evidence in this period.</p> :
@@ -118,6 +126,22 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
               </ol>
               </div>}
           </section>
+        <aside className="analytics-focus">
+          <span className="focus-diamond"><WorkshopIcon name="practice" /></span>
+          <h2>Focus area</h2>
+          {focus ? <><strong>{focus.title}</strong>
+            <p>{ratio(focus.correct, focus.evidence)}% accuracy across {focus.evidence} first attempts.</p>
+            {btn("Practise this " + (focusTopic?.id ? "topic" : "subject"), () =>
+              onPractice(focusTopic?.subject ?? focusSubject.id, focusTopic?.id ?? null), "primary")}</> :
+            <p>Complete some practice to see where to focus.</p>}
+        </aside>
+      </div>
+      <div className="grid3 accuracy-figures">
+        {metric("Unique questions", data.unique, data.total + " checked attempts")}
+        {metric("Average active time", data.averageSeconds === null ? "—" : data.averageSeconds + "s", "Recorded active time per first check")}
+        {metric("Mock exams", data.mocks.count, "Completed simulations · all time")}
+      </div>
+      <div className="section main-split">
         <div className="card">
           <h3>By subject</h3>
           {data.subjects.map((entry) => {
@@ -129,11 +153,6 @@ export function Analytics({ onMock, onPractice }: { onMock: (id: string) => void
             </div>;
           })}
         </div>
-      </div>
-      <div className="grid3 accuracy-figures">
-        {metric("Unique questions", data.unique, data.total + " checked attempts")}
-        {metric("Average active time", data.averageSeconds === null ? "—" : data.averageSeconds + "s", "Recorded active time per first check")}
-        {metric("Mock exams", data.mocks.count, "Completed simulations · all time")}
       </div>
       <section className="section card">
         <div className="row between"><h3>{data.days === 7 ? "Weekly activity" : "Practice activity"}</h3>{tag("Last " + data.days + " days")}</div>

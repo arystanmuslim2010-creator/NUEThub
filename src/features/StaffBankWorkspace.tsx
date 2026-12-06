@@ -15,6 +15,7 @@ import {
 } from "../services/supabase/editorial";
 import { prepareAuthenticator, verifyAuthenticator } from "../services/supabase/mfa";
 import { QuestionDraftEditor } from "./QuestionDraftEditor";
+import { WorkshopIcon } from "../components/WorkshopIcon";
 
 type DraftSnapshot = Awaited<ReturnType<typeof getEditorialDraft>>;
 type Report = Awaited<ReturnType<typeof getEditorialReports>>[number];
@@ -30,8 +31,10 @@ const bank: QuestionScope = { owner_kind: "bank" };
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const reportLabel = (value: string) => value.replaceAll("_", " ");
 
-export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId, reportsOnly = false, initialDraft }: {
+export function StaffBankWorkspace({ publisher, archive = false, scope = bank, subjectId, reportsOnly = false, initialDraft,
+  onReportsChanged }: {
   publisher: boolean; archive?: boolean; scope?: QuestionScope; subjectId?: string; reportsOnly?: boolean; initialDraft?: string;
+  onReportsChanged?: () => void;
 }) {
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>>(null);
   const [page, setPage] = useState<Awaited<ReturnType<typeof getEditorialQuestions>>>(null);
@@ -147,7 +150,10 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
             await verifyAuthenticator(factor.id, code);
             setFactor(null);
             setMfaNeeded(false);
-            setNotice("Verification complete. Repeat the requested action.");
+            if (reportsOnly) {
+              setReports(await getEditorialReports());
+              onReportsChanged?.();
+            } else setNotice("Verification complete. Repeat the requested action.");
           });
         }}>
           {factor.qr && <img src={factor.qr} width={144} height={144} alt="Scan this code with your authenticator app" />}
@@ -169,8 +175,8 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
 
   return (
     <>
-      <div className="card">
-        {!reportsOnly && <><div className="row between wraprow">
+      <div className={reportsOnly ? "admin-queue-list" : "ad-catalog"}>
+        {!reportsOnly && <><div className="ad-head row between wraprow">
           <form className="row flex1" onSubmit={(event) => {
             event.preventDefault(); setFilter(String(new FormData(event.currentTarget).get("q") ?? "").trim().toLowerCase());
           }}>
@@ -178,7 +184,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
               placeholder="Find by number or topic" /></div>
             {btn("Find", undefined, "outline smallbtn", { type: "submit", disabled: reportMode })}
           </form>
-          <div className="row wraprow">
+          <div className="ad-actions row wraprow">
             {!archive && !reportMode && <>
               {btn("Import CSV / JSON", () => open({ kind: "import" }), "outline smallbtn", { disabled: blocked })}
               {btn("New topic", () => open({ kind: "topic" }), "outline smallbtn", { disabled: blocked || !taxonomy })}
@@ -196,7 +202,21 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
           <div className="stack">
             {reports === null ? (busy || loading ? <p role="status">Loading reports…</p> :
               (mfaNeeded || factor) && <p role="status">Reports require recent verification.</p>) :
-              reports.length === 0 ? <p className="empty">No reports.</p> : reports.map((report) => (
+              reports.length === 0 ? <p className="admin-empty">No reports.</p> : reports.map((report) => reportsOnly ? (
+                <div key={report.id} className="studio-report-row">
+                  <button className="admin-task" aria-label={"Review report: " + reportLabel(report.reason)}
+                    disabled={busy || ["resolved", "rejected"].includes(report.status)}
+                    onClick={() => open({ kind: "report", report })}>
+                    <span className="admin-task-mark"><WorkshopIcon name="report" /></span>
+                    <span className="admin-task-copy"><strong>{reportLabel(report.reason)}</strong><small>{report.detail}</small></span>
+                    <span className="admin-status" data-kind="report">{reportLabel(report.status)}</span>
+                    <span className="admin-task-arrow" aria-hidden="true">↗</span>
+                  </button>
+                  {report.reason === "incorrect_key" && btn("Review key", () => run(async () =>
+                    open({ kind: "correction", saved: await getEditorialDraft(report.questionId, report.revisionId),
+                      revisionId: report.revisionId })), "outline smallbtn", { disabled: busy })}
+                </div>
+              ) : (
                 <div key={report.id} className="row between wraprow">
                   <div><b>{reportLabel(report.reason)}</b> {tag(report.status)}<p>{report.detail}</p></div>
                   <div className="row wraprow">
@@ -211,12 +231,12 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
             {btn("Refresh reports", loadReports, "outline smallbtn", { disabled: blocked })}
           </div>
         ) : (
-          <div className="tablewrap">
-            <table>
-              <thead><tr><th>ID</th><th>Question</th><th>Subject / topic</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
+          <div className="tablewrap ad-list">
+            <table role="table">
+              <thead role="rowgroup"><tr role="row"><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Subject / topic</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody role="rowgroup">
                 {rows.map((row) => (
-                  <tr key={row.id}>
+                  <tr role="row" key={row.id}>
                     <td className="small muted">{row.number === null ? row.id : "#" + row.number}</td>
                     <td style={{ minWidth: "180px" }}><b>{row.draftRevisionId ? "Working draft" : "Published version"}</b>
                       <br /><span className="small muted">{row.difficulty} · {row.tier}</span></td>
@@ -347,6 +367,7 @@ export function StaffBankWorkspace({ publisher, archive = false, scope = bank, s
             await updateEditorialReport(panel.report.id, panel.report.revision, next, reason,
               key([panel.report.id, next, reason]));
             setReports(await getEditorialReports());
+            onReportsChanged?.();
             saved("Report updated.");
           });
         }}>

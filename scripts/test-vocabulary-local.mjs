@@ -82,7 +82,7 @@ try {
 
   const desktop=await workspacePage(browser,app,free,1440,1000);
   await desktop.page.getByRole("heading",{name:"Dashboard"}).waitFor();
-  await desktop.page.getByRole("heading",{name:"Next actions"}).waitFor();
+  await desktop.page.getByRole("heading",{name:"What to work on next"}).waitFor();
   await desktop.snapshot(output+"/1440-dashboard.png");
   await desktop.go("Vocabulary");
   await desktop.page.getByText(freeTerm,{exact:true}).waitFor();

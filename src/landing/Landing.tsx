@@ -24,25 +24,26 @@ export function Landing({ onOpenWorkspace }: { onOpenWorkspace: (page?: Page) =>
         <DiamondField paused={paused} ripples />
         <div className="hero-shade" aria-hidden="true" />
         <header className="masthead">
-          <a href="#home" aria-label="NUEThub home"><BrandImage /></a>
+          <a href="#home" className="hero-brand" aria-label="NUEThub home"><BrandImage /></a>
           <nav aria-label="Landing navigation">
             <a href="#approach">Our approach</a>
             <button type="button" onClick={() => onOpenWorkspace()}>Platform</button>
           </nav>
           <div className="header-actions">
             <PublicAppearance />
-            <button className="sign-in" type="button" onClick={() => onOpenWorkspace()}>Sign in</button>
+            <button className="sign-in" type="button" onClick={() => onOpenWorkspace()}>Sign in <span aria-hidden="true">↗</span></button>
           </div>
         </header>
         <div className="hero-copy">
           <h1 id="landing-title">Your next<br />{" "}move matters.</h1>
           <p>Build your reasoning. Prepare for the NUET.</p>
-          <button className="landing-primary" type="button" onClick={() => onOpenWorkspace()}>Start preparing</button>
+          <button className="landing-primary" type="button" onClick={() => onOpenWorkspace()}>Start preparing <span aria-hidden="true">↗</span></button>
         </div>
         <div className="hero-footer">
-          <a href="#approach">Explore the approach</a>
-          <button type="button" className="motion-button" aria-pressed={paused} onClick={() => setPaused(!paused)}>
-            {paused ? "Resume motion" : "Pause motion"}
+          <a href="#approach" className="scroll-cue">Explore the approach</a>
+          <button type="button" className="motion-button" aria-label={paused ? "Resume motion" : "Pause motion"}
+            aria-pressed={paused} onClick={() => setPaused(!paused)}>
+            <span aria-hidden="true">{paused ? "▷" : "Ⅱ"}</span> Motion
           </button>
         </div>
       </section>

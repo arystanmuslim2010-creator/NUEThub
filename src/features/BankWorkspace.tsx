@@ -27,7 +27,7 @@ type PendingStart = Omit<PracticeStart, "request_id">;
 type Dialog = { kind: "generate" } | { kind: "replace"; sessionId: string; selection: PendingStart }
   | { kind: "smaller"; count: number; selection: PendingStart } | { kind: "finish" } | { kind: "report" };
 
-function toFilters(state: Record<BankFilter, string>): BankFilters {
+function toFilters(state: Record<BankFilter, string>, bookmarksOnly: boolean): BankFilters {
   const term = state.search.trim();
   const number = /^\d{1,15}$/.test(term) && Number(term) > 0 ? Number(term) : undefined;
   return {
@@ -35,7 +35,7 @@ function toFilters(state: Record<BankFilter, string>): BankFilters {
     topic_ids: state.topic === "all" ? undefined : [state.topic],
     difficulty: state.difficulty === "all" ? undefined : state.difficulty,
     status: state.status === "all" || state.status === "bookmarked" ? undefined : state.status,
-    bookmarked: state.status === "bookmarked", bank_number: number, search: number === undefined && term ? term : undefined,
+    bookmarked: bookmarksOnly, bank_number: number, search: number === undefined && term ? term : undefined,
   };
 }
 
@@ -44,6 +44,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
   onSession: (id: string) => void; onReturn: () => void;
 }) {
   const [filters, setFilters] = useState(() => initialTopic ? { ...defaults, topic: initialTopic } : defaults);
+  const [bookmarksOnly, setBookmarksOnly] = useState(false);
   const [cursorStack, setCursorStack] = useState<BankCursor[]>([]);
   const [data, setData] = useState<BankPage>(null);
   const [taxonomy, setTaxonomy] = useState<Taxonomy>(null);
@@ -78,7 +79,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
     if (sessionId || entry) return;
     const operation = new AbortController();
     setLoading(true);
-    getBankPage(toFilters(filters), cursor, operation.signal).then((page) => {
+    getBankPage(toFilters(filters, bookmarksOnly), cursor, operation.signal).then((page) => {
       if (operation.signal.aborted) return;
       setData(page);
       setBookmarks((current) => ({ ...current, ...Object.fromEntries(page.items.map((item) => [item.id, item.bookmarked])) }));
@@ -90,7 +91,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
       if (!operation.signal.aborted) setLoading(false);
     });
     return () => operation.abort();
-  }, [filters, cursor, loadKey, sessionId, entry]);
+  }, [filters, bookmarksOnly, cursor, loadKey, sessionId, entry]);
 
   useEffect(() => {
     if (sessionId) return;
@@ -284,9 +285,11 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
           </div>
         </div>
       ) : (
-        <BankView filters={filters} onFilter={changeFilter} onReset={() => {
+        <BankView filters={filters} onFilter={changeFilter} bookmarkedOnly={bookmarksOnly} onBookmarks={(enabled) => {
+          setBookmarksOnly(enabled); setCursorStack([]); setError(""); setNotice("");
+        }} onReset={() => {
           if (initialTopic && onClearTopic) { onClearTopic(); return; }
-          setFilters(defaults); setCursorStack([]); setData(null); setError(""); setLoadKey((key) => key + 1);
+          setFilters(defaults); setBookmarksOnly(false); setCursorStack([]); setData(null); setError(""); setLoadKey((key) => key + 1);
         }} onQuestion={(id) => {
           const question = data?.items.find((candidate) => candidate.id === id);
           if (!question) return;
@@ -307,7 +310,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
             { label: "Topic", id: "topic", options: [["all", "All topics"], ...visibleTopics.map((topic): [string, string] => [topic.id, topic.title])] },
             { label: "Difficulty", id: "difficulty", options: [["all", "All levels"], ["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]] },
             { label: "Status", id: "status", options: [["all", "All statuses"], ["unseen", "Unsolved"], ["first_correct", "Correct first try"],
-              ["incorrect", "Incorrect"], ["corrected", "Correct after retry"], ["bookmarked", "Bookmarked"]] },
+              ["incorrect", "Incorrect"], ["corrected", "Correct after retry"]] },
           ]}
           items={(data?.items ?? []).map((row) => ({
             id: row.id, number: row.bankNumber, tone: tone[row.status], bookmarked: row.bookmarked, locked: !row.accessible,
@@ -345,7 +348,7 @@ export function BankWorkspace({ entry, fromPath = false, initialTopic, onClearTo
         <form className="stack" onSubmit={(event) => {
           event.preventDefault();
           const chosen = new FormData(event.currentTarget);
-          const options = toFilters(filters);
+          const options = toFilters(filters, bookmarksOnly);
           start({ mode: "generated", subject_id: options.subject_id, topic_ids: options.topic_ids,
             difficulty: options.difficulty, bank_status: options.status, bookmarked_only: options.bookmarked,
             search_text: options.search, exact_bank_number: options.bank_number, desired_count: Number(chosen.get("count")) });

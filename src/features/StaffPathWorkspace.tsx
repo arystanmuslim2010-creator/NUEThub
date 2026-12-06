@@ -124,8 +124,8 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
 
   return (
     <div className="stack">
-      <div className="card stack">
-        <div className="row between wraprow">
+      <div className="ad-catalog stack">
+        <div className="ad-head row between wraprow">
           <div className="row wraprow">
             {(catalog?.paths ?? []).map((item) => (
               <button key={item.id} className={"btn smallbtn " + (item.id === pathId ? "primary" : "outline")}
@@ -146,9 +146,9 @@ export function StaffPathWorkspace({ publisher, initialDraft, initialPath }: {
         <div className="line" />
         {!panel && status}
         {loading ? <p role="status">Loading stages…</p> : stages.length === 0 ? <p className="empty">No stages to display.</p> :
-          <div className="tablewrap"><table>
-            <thead><tr><th>Stage</th><th>Passing score</th><th>Questions</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>{stages.map((stage) => <tr key={stage.id}>
+          <div className="tablewrap ad-list"><table role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col">Stage</th><th scope="col">Passing score</th><th scope="col">Questions</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <tbody role="rowgroup">{stages.map((stage) => <tr role="row" key={stage.id}>
               <td>{stage.title}</td><td>{stage.thresholdBp / 100}%</td><td>{stage.questionIds.length}</td><td>{tag(stage.status)}</td>
               <td><div className="row wraprow">
                 {btn("Edit", () => run(() => openStage(stage)), "outline smallbtn", { disabled: busy })}

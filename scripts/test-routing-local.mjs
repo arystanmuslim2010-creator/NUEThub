@@ -13,7 +13,7 @@ const students = [
   ["profile", "Profile"],
 ];
 const admins = [
-  ["overview", "Overview", "Content Studio"], ["question-bank", "Question Bank"], ["practice-path", "Practice Path"],
+  ["overview", "Overview"], ["question-bank", "Question Bank"], ["practice-path", "Practice Path"],
   ["mock-tests", "Mock Tests"], ["vocabulary", "Vocabulary"], ["students", "Students"],
   ["archive", "Archive"], ["settings", "Settings"],
 ];
@@ -68,6 +68,7 @@ try {
   await expectSection(staff, "Students");
   await staff.page.getByLabel("Support reason").waitFor();
   await traverse(staff, "/workspace/admin/", admins, evidence.admin);
+  await staff.button("Security").click();
   await staff.page.getByRole("heading", { name: "Security" }).waitFor();
   await staff.go("Vocabulary");
   await expectSection(staff, "Vocabulary");

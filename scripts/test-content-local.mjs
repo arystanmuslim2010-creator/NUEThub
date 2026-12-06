@@ -243,6 +243,29 @@ try {
   assert.deepEqual(data(repeated[0]), data(repeated[1]));
   assert.equal(await sql("select count(*) from nuet_private.question_attempts where session_id = '" + active.sessionId + "'"), "1");
   savedEvidence.apiConcurrency = true;
+  const selectionLearner = await makeAccount("student");
+  await selectionLearner.client.rpc("set_bookmark", {
+    question_id: questions[0].id, desired: true, request_id: crypto.randomUUID(),
+  }).then(data);
+  const selection = await workspace(selectionLearner, 390, 844);
+  await selection.openBank();
+  const firstNumber = selection.btn("#" + questions[0].bank_number + " · Mathematics");
+  const secondNumber = selection.btn("#" + questions[1].bank_number + " · Mathematics");
+  await selection.page.getByLabel("Topic", { exact: true }).selectOption(topic.id);
+  await firstNumber.waitFor();
+  const bookmarkFilter = selection.page.getByRole("checkbox", { name: "Bookmarked only" });
+  await bookmarkFilter.check();
+  await secondNumber.waitFor({ state: "hidden" });
+  await bookmarkFilter.uncheck();
+  await secondNumber.waitFor();
+  await selection.btn("Select multiple").click();
+  await secondNumber.click();
+  await firstNumber.click();
+  await selection.btn("Start selected").click();
+  await selection.page.getByText(prompts[1], { exact: true }).waitFor();
+  const selectedSession = data(await selectionLearner.client.rpc("resume_practice", {}));
+  assert.deepEqual(selectedSession.items.map((item) => item.question.id), [questions[1].id, questions[0].id]);
+  savedEvidence.numberIndexExactSelection = true;
   savedEvidence.viewports = [
     { width: 1440, cases: ["staff import, recent MFA publish, bank", "Free access, saved answer"] },
     { width: 390, cases: ["staff draft editor", "new browser context, persisted answer, checked feedback, raw result"] },

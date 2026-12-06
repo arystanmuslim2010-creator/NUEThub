@@ -70,6 +70,7 @@ export type Database = {
                            },
 "admin_get_student": { Args: { target_account_id: string; purpose: string }; Returns: Json };
 "admin_access_policy": { Args: Record<string, never>; Returns: Json };
+"admin_student_summary": { Args: Record<string, never>; Returns: Json };
 "admin_content_activity": { Args: Record<string, never>; Returns: Json };
 "admin_catalog_archive": { Args: { collection: string; search?: string; after_id?: string }; Returns: Json };
 "dodo_my_billing": { Args: Record<string, never>; Returns: Json };

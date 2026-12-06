@@ -6,6 +6,8 @@ import { getExamHistory,listMockTests,resumeExam,startCustomTest,startMockTest,
   type CustomMockRequest,type ExamSnapshot } from "../services/supabase/exam";
 import { getBankTaxonomy } from "../services/supabase/practice";
 import { ExamPlayer } from "./ExamPlayer";
+import { DiamondField } from "../landing/DiamondField";
+import { WorkshopIcon } from "../components/WorkshopIcon";
 
 const filters = [["all","All tests"],["solved","Completed"],["unsolved","Not started"],["full","Full exam"],
   ["math","Mathematics"],["thinking","CT + Problem Solving"]] as const;
@@ -103,22 +105,23 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
     btn("Retry",retry.current,"outline smallbtn",{ disabled: busy }) :
     btn("Reload",() => { setError("");setReload((key) => key + 1); },"outline smallbtn",{ disabled: busy })}</div>;
   return <div className="wrap exam-desk">
-    {header("Exam readiness","Mock Tests","Full-length simulations and focused sections. Practice under time pressure.")}
+    <div className="page-head"><h1>Mock Tests</h1></div>
     {alert}
     {active && <div className="card row between wraprow" style={{ marginBottom: "18px" }}>
       <div><h3>Exam in progress</h3><p className="small muted">Your test clock continues while you’re away.</p></div>
       {btn("Resume exam",() => open(active),"primary",{ disabled: busy })}
     </div>}
-    <div className="row wraprow between"><div className="chips">{filters.map(([value,label]) => (
-      <button type="button" className={"chip " + (filter === value ? "active" : "")} aria-pressed={filter === value} key={value} disabled={busy}
+    <div className="mock-filters">{filters.map(([value,label]) => (
+      <button type="button" aria-pressed={filter === value} key={value} disabled={busy}
         onClick={() => { setFilter(value);setCursor(null);setError(""); }}>{label}</button>
-    ))}</div></div>
-    <div className="section">
-      {featured && <section className="exam-feature">
+    ))}</div>
+    <div>
+      {featured && <section className="exam-feature mock-feature">
+        <div className="mock-feature-art" aria-hidden="true"><DiamondField still /></div>
         <div>
           <h2>{featured.title}</h2>
           {featured.description && <p className="muted">{featured.description}</p>}
-          <dl className="exam-facts">
+          <dl className="exam-facts mock-facts">
             <div><dt>Questions</dt><dd>{questions(featured)}</dd></div>
             <div><dt>Minutes</dt><dd>{minutes(featured)}</dd></div>
             <div><dt>Sections</dt><dd>{featured.sections.length}</dd></div>
@@ -126,25 +129,22 @@ export function MockWorkspace({ attemptId, onSession, onReturn }: {
           {featured.preview && catalog.access.plan === "free" && <p className="small muted">Free preview</p>}
           {actions(featured)}
         </div>
-        <ol className="exam-outline" aria-label="Timed sections">
+        <ol className="exam-outline mock-outline" aria-label="Timed sections">
           {featured.sections.map((section, index) => <li key={index}>
-            <div className="iconbox">{icon("clock", 20)}</div>
-            <div><strong>{section.title}</strong><span>{section.count} questions · {section.durationSeconds / 60} min</span></div>
+            <span className="section-icon"><WorkshopIcon name="mock" /></span>
+            <div><strong>{section.title}</strong><small>{section.count} questions · {section.durationSeconds / 60} min</small></div>
           </li>)}
         </ol>
       </section>}
-      <div className="exam-ledger">
+      <div className="exam-ledger mock-secondary-list">
         {loading && !catalog ? <div className="card empty" role="status">Loading mock tests…</div> :
           papers.length === 0 ? <div className="card empty">No tests for this filter.</div> : remaining.map((paper) => (
-            <article className="card exam-ledger-row" key={paper.id}>
+            <article className="exam-ledger-row mock-paper-row" key={paper.id}>
               <div>
-              <div className="row between"><div className="iconbox">{icon("clock",22)}</div>
-                {tag(paper.latest ? "Completed" : "Not started",paper.latest ? "good" : "")}</div>
-              <h2 style={{ fontSize: "21px",margin: "17px 0 9px" }}>{paper.title}</h2>
+              <h3>{paper.title}</h3>
               {paper.description && <p className="muted small">{paper.description}</p>}
-              <div className="chips">{tag(paper.sections.reduce((sum,section) => sum+section.durationSeconds,0)/60 + " min")}
-                {tag(paper.sections.reduce((sum,section) => sum+section.count,0) + " questions")}
-                {paper.preview && catalog.access.plan === "free" && tag("Free preview")}</div>
+              <p>{questions(paper)} questions · {minutes(paper)} min · {paper.lock ? "Locked" : paper.latest ? "Completed" : "Not started"}
+                {paper.preview && catalog.access.plan === "free" && " · Free preview"}</p>
               </div>
               <div><div className="label">Latest raw result</div>
               <div className="metric" style={{ marginTop: "9px" }}>{paper.latest ? <>{paper.latest.correct} <small>/ {paper.latest.total}</small></> : "—"}</div></div>

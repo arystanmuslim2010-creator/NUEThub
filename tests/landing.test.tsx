@@ -21,7 +21,9 @@ afterEach(() => {
   window.localStorage.clear();
 });
 function click(text: string) {
-  const button = [...host.querySelectorAll("button")].find((item) => item.textContent.trim() === text);
+  const button = [...host.querySelectorAll("button")].find((item) =>
+    (item.getAttribute("aria-label") ?? [...item.childNodes].filter((node) =>
+      !(node instanceof Element && node.getAttribute("aria-hidden") === "true")).map((node) => node.textContent).join("").trim()) === text);
   if (!button) throw new Error("Missing interactive element: " + text);
   act(() => button.click());
 }

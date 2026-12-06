@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DiamondField } from "../landing/DiamondField";
 import { QuestionContent } from "../components/QuestionContent";
 import { bar, btn, header, icon, metric, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
@@ -283,13 +284,14 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
   const noPracticeMatches = mode === "context" && (eligible === 0 ||
     (!practiceCounts && !practiceCountsError) ||
     (practiceStates !== null && (!practiceCounts || practiceStates.length === 0)));
-  return <div className="wrap">
-    {header("5–10 minute learning", "Vocabulary", "Learn high-value academic words with short daily sessions.")}
+  return <div className="wrap vocabulary-deck">
+    <div className="page-head"><h1>Vocabulary</h1></div>
     {alert}
     {!online && <p role="status">You’re offline. Connect to start or resume a session.</p>}
     {loading && <p role="status">Loading Vocabulary…</p>}
     {!loading && !summary && btn("Retry", () => { setError(""); setReload((value) => value + 1); }, "outline")}
-    <section className="vocab-deck-feature">
+    <section className="vocab-deck-feature vocab-feature">
+      <div className="vocab-feature-art" aria-hidden="true"><DiamondField still /></div>
       <div className="stack daily-deck">
         <h2>Build your <span>vocabulary.</span></h2>
         <p className="muted">Learn the meaning, then put it into context.</p>
@@ -298,21 +300,21 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
           {btn("Resume session", () => execute("resume:" + summary.active, () => resumeVocabulary(summary.active)),
             "primary", { disabled: busy || !online })}
         </> : <>
-          <fieldset>
-            <legend>Study mode</legend>
-            <div className="deck-options">
-              {modes.map(([value, title]) => <label key={value} className="deck-option">
-                <input type="radio" name="deck-mode" checked={mode === value} onChange={() => setMode(value)}
-                  disabled={busy || (!premium && value === "context")} />{title}
-              </label>)}
-            </div>
-          </fieldset>
-          <fieldset>
+          <fieldset className="deck-time-field">
             <legend>Session length</legend>
             <div className="deck-options">
               {([5, 10] as const).map((value) => <label key={value} className="deck-option">
                 <input type="radio" name="deck-length" checked={(premium ? minutes : 5) === value}
                   onChange={() => setMinutes(value)} disabled={busy || (value === 10 && !premium)} />{value} minutes
+              </label>)}
+            </div>
+          </fieldset>
+          <fieldset className="deck-mode-field">
+            <legend>Study mode</legend>
+            <div className="deck-options">
+              {modes.map(([value, title]) => <label key={value} className="deck-option">
+                <input type="radio" name="deck-mode" checked={mode === value} onChange={() => setMode(value)}
+                  disabled={busy || (!premium && value === "context")} />{title}
               </label>)}
             </div>
           </fieldset>
@@ -349,7 +351,10 @@ export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeSta
         {outOfQuota && !summary?.active && <p className="small muted">Daily session used. {rule.resetAt ?
           "Resets " + new Date(rule.resetAt).toLocaleString() : ""}</p>}
       </div>
-      <div className="vocab-deck-art" aria-hidden="true"><div><i>◆</i><strong>Vocabulary</strong></div></div>
+      <div className="vocab-deck-art" aria-hidden="true"><div className="deck-preview">
+        <span className="deck-diamond">◆</span><strong>{library?.items[0]?.term ?? "Vocabulary"}</strong>
+        <small>One word at a time.</small>
+      </div></div>
     </section>
     <section className="vocab-figures" aria-labelledby="vocab-progress">
       <div>

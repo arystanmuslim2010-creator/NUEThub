@@ -114,9 +114,9 @@ export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolea
   }
 
   return <>
-    <div className="card">
-      <div className="row between wraprow">
-        <h3>Word library</h3>
+    <div className="ad-catalog">
+      <div className="ad-head row between wraprow">
+        <h2>Word library</h2>
         <div className="row wraprow">
           {btn("Import words", () => open("import"), "outline", { disabled: busy })}
           {btn(<>Add word {icon("plus", 14)}</>, () => open("edit"), "primary", { disabled: busy })}
@@ -126,9 +126,9 @@ export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolea
       {!panel && error && <p role="alert">{error} {btn("Retry", () => { setError(""); setReload((n) => n + 1); }, "outline smallbtn")}</p>}
       {!panel && notice && <p role="status">{notice}</p>}
       {!catalog ? <p role="status">Loading words…</p> : !catalog.items.length ? <p className="muted">No words on this page.</p> :
-        <div className="tablewrap"><table>
-          <thead><tr><th>Word</th><th>Level</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{catalog.items.map((word) => <tr key={word.id}>
+        <div className="tablewrap ad-list"><table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Word</th><th scope="col">Level</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody role="rowgroup">{catalog.items.map((word) => <tr role="row" key={word.id}>
             <td><b>{word.term}</b></td><td>{word.level}</td><td>{word.access}</td>
             <td>{tag(word.status === "published" ? "Published" : word.status === "archived" ? "Archived" : "Draft",
               word.status === "published" ? "good" : "warn")}{word.draft && word.status !== "draft" && tag("Draft revision")}</td>

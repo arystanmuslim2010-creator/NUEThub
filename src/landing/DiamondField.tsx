@@ -38,7 +38,9 @@ export function DiamondField({ paused = false, still = false, ripples = false }:
     const surface = canvas.parentElement;
     if (typeof window.matchMedia !== "function") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, powerPreference: "low-power" });
+    const gl = canvas.getContext("webgl2", {
+      alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "low-power",
+    });
     if (!gl) { canvas.dataset.renderer = "unavailable"; return; }
     const positions = new Float32Array(20).fill(-1);
     const times = new Float32Array(10);
@@ -47,7 +49,7 @@ export function DiamondField({ paused = false, still = false, ripples = false }:
     let uniforms: Record<string, WebGLUniformLocation>;
     let frame = 0;
     let visible = true;
-    let elapsed = 11;
+    let elapsed = still ? 16 : 4;
     let previous = 0;
     let lastPaint = 0;
     let dirty = true;
@@ -65,12 +67,11 @@ export function DiamondField({ paused = false, still = false, ripples = false }:
       frame = 0;
       if (!visible || document.hidden || !program) return;
       const animate = running();
-      if (animate && previous) elapsed += Math.min(50, now - previous) / 1000;
+      if (animate && previous) elapsed += Math.min(80, now - previous) / 1000;
       previous = animate ? now : 0;
-      if (dirty || (animate && now - lastPaint >= 1000 / 30 - 1)) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-        const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (dirty || (animate && now - lastPaint >= 28)) {
+        const width = Math.max(1, canvas.clientWidth);
+        const height = Math.max(1, canvas.clientHeight);
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
@@ -80,11 +81,12 @@ export function DiamondField({ paused = false, still = false, ripples = false }:
         const color = dark ? [221, 175, 83] : [162, 122, 54];
         gl.viewport(0, 0, width, height);
         gl.uniform2f(uniforms.uResolution, width, height);
-        gl.uniform1f(uniforms.uPixelSize, Math.round(3 * dpr));
+        gl.uniform1f(uniforms.uPixelSize, 3);
         gl.uniform1f(uniforms.uTime, elapsed);
         gl.uniform3f(uniforms.uColor, color[0] / 255, color[1] / 255, color[2] / 255);
         gl.uniform2fv(uniforms["uClickPos[0]"], positions);
         gl.uniform1fv(uniforms["uClickTimes[0]"], times);
+        gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         lastPaint = now;
         dirty = false;
@@ -99,6 +101,11 @@ export function DiamondField({ paused = false, still = false, ripples = false }:
         .map((name) => [name, gl.getUniformLocation(program, name)]));
       gl.useProgram(program);
       gl.uniform1i(uniforms.uShapeType, 3);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
       invalidate();
     }
     function suspend() {

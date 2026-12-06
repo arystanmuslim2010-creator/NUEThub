@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { icon } from "../components/ui";
+import { WorkshopIcon } from "../components/WorkshopIcon";
 
 const preferenceKey = "nuethub:public-appearance";
 
@@ -18,5 +18,5 @@ export function PublicAppearance() {
     setDark(!dark);
     try { window.localStorage.setItem(preferenceKey, dark ? "light" : "dark"); }
     catch { /* The current tab can still apply the preference. */ }
-  }}>{icon("sun", 18)}</button>;
+  }}><WorkshopIcon name={dark ? "sun" : "moon"} /></button>;
 }

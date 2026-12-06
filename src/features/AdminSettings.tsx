@@ -55,7 +55,8 @@ export function AdminSettings({ owner }: { owner: boolean }) {
     } finally { setBusy(false); }
   }
   return <div className="admin-settings">
-    <nav className="admin-queue-tabs" aria-label="Settings sections">
+    <div className="ad-head"><div><h2>Workspace settings</h2><p>Configuration, verification and audit history.</p></div></div>
+    <nav className="admin-queue-tabs ad-tabs" aria-label="Settings sections">
       {tabs.map(([id, label]) => <button className="btn outline" type="button" aria-pressed={tab === id} key={id}
         onClick={() => setTab(id)}>{label}</button>)}
     </nav>
@@ -67,12 +68,12 @@ export function AdminSettings({ owner }: { owner: boolean }) {
       </button></div>
       {error && <p role="alert">{error}</p>}
       {mfa && <RecentMfa allowEnrollment onVerified={() => void read()} />}
-      {policy?.map((plan) => <section key={plan.plan} className="stack">
+      {policy && <div className="admin-policy-plans">{policy.map((plan) => <section key={plan.plan} className="stack ad-surface">
         <h3 className="plan-heading">{plan.plan} · version {plan.version}</h3>
         <dl className="admin-policy-list">{plan.features.map(({ label, rule, details }) => <div key={label}>
           <dt>{label}</dt><dd>{rule}{details && <small>{details}</small>}</dd>
         </div>)}</dl>
-      </section>)}
+      </section>)}</div>}
     </section>}
     {tab === "security" && <AdminSecurity />}
     {tab === "audit" && <AdminActivity heading="Editorial audit log" allowVerification />}

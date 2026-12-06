@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { header } from "../components/ui";
+import { DiamondField } from "../landing/DiamondField";
 import { readAccount, readData, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
 import type { Json } from "../services/supabase/database";
@@ -108,11 +109,11 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
 
   return (
     <div className="wrap account-studio">
-      {header("Account settings", "Profile", "Personalize your preparation.")}
-      <div className="account-hero">
-        <section className="account-identity">
+      <div className="page-head"><h1>Profile</h1></div>
+      <div className="account-hero profile-hero">
+        <section className="account-identity profile-identity">
           <div className="row">
-            <div className="account-avatar" aria-hidden="true">
+            <div className="account-avatar profile-monogram" aria-hidden="true">
               {initials || "N."}
             </div>
             <div>
@@ -121,13 +122,14 @@ export function ProfilePage({ account, onAccount, onReload, onSignOut, onDirtyCh
             </div>
           </div>
         </section>
-        <section className="account-plan">
-          <h2>{planName} plan</h2>
+        <section className="account-plan profile-plan">
+          <div className="profile-plan-art" aria-hidden="true"><DiamondField still /></div>
+          <div className="plan-heading"><h2>{planName} plan</h2><span className="plan-status">Effective access</span></div>
           {access.paidThrough && <p className="small muted">Access through {new Date(access.paidThrough).toLocaleDateString()}.</p>}
           {isDodoTestOrigin(window.location.origin) && <BillingControls refresh={onReload} />}
         </section>
       </div>
-      <div className="main-split account-sections">
+      <div className="main-split account-sections profile-main-grid">
         <section>
           <h2>Personal details</h2>
           <form key={profile.revision} className="stack" onSubmit={submit} onChange={() => setDirty(true)} onReset={() => setDirty(false)}>

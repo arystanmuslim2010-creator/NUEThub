@@ -99,9 +99,25 @@ async function publicSurface(page, engine) {
   if (phase === "before") return;
   if (engine === "chromium") await page.addInitScript(() => {
     const draw = WebGL2RenderingContext.prototype.drawArrays;
+    const clear = WebGL2RenderingContext.prototype.clear;
+    let cleared = false;
     window.diamondDraws = 0;
+    WebGL2RenderingContext.prototype.clear = function (mask) {
+      if (this.canvas.closest(".hero-stage")) cleared = mask === this.COLOR_BUFFER_BIT;
+      return clear.call(this, mask);
+    };
     WebGL2RenderingContext.prototype.drawArrays = function (...argumentsList) {
-      if (this.canvas.closest(".hero-stage")) window.diamondDraws++;
+      if (this.canvas.closest(".hero-stage")) {
+        window.diamondDraws++;
+        window.diamondAlpha = cleared && this.isEnabled(this.BLEND) &&
+          this.getParameter(this.BLEND_SRC_RGB) === this.SRC_ALPHA &&
+          this.getParameter(this.BLEND_DST_RGB) === this.ONE_MINUS_SRC_ALPHA &&
+          this.getParameter(this.BLEND_SRC_ALPHA) === this.ONE &&
+          this.getParameter(this.BLEND_DST_ALPHA) === this.ONE_MINUS_SRC_ALPHA &&
+          [...this.getParameter(this.COLOR_CLEAR_VALUE)].every((value) => value === 0) &&
+          this.getContextAttributes().premultipliedAlpha;
+        cleared = false;
+      }
       return draw.apply(this, argumentsList);
     };
   });
@@ -116,6 +132,7 @@ async function publicSurface(page, engine) {
     const frame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() =>
       requestAnimationFrame(() => resolve(window.diamondDraws)))));
     await page.waitForFunction(() => window.diamondDraws > 2);
+    assert.equal(await page.evaluate(() => window.diamondAlpha), true, "WebGL composites as the source landing shader");
     await page.getByRole("button", { name: "Pause motion" }).click();
     const paused = await frame();
     assert.equal(await frame(), paused, "Paused Bayer field must stop drawing");

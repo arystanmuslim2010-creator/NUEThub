@@ -1,9 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { RecentMfa } from "../components/RecentMfa";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ApiError } from "../services/supabase/apiError";
 import { rpc } from "../services/supabase/rpc";
-import { getStudent, listStudents, type StudentDetail, type SupportQuery } from "../services/supabase/studentSupport";
+import { getStudent, getStudentSummary, listStudents, type StudentDetail, type StudentSummary, type SupportQuery } from "../services/supabase/studentSupport";
 import { BillingOperations, StaffBilling } from "./StaffBilling";
 import { isDodoTestOrigin } from "../services/supabase/dodoTestOrigin";
 
@@ -19,6 +19,15 @@ export function StaffStudents({ owner }: { owner: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mfa, setMfa] = useState(false);
+  const [summary, setSummary] = useState<StudentSummary>(null);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    getStudentSummary(stop.signal).then((value) => {
+      if (!stop.signal.aborted) setSummary(value);
+    }).catch(() => { if (!stop.signal.aborted) setSummary(null); });
+    return () => stop.abort();
+  }, [query]);
 
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -56,7 +65,12 @@ export function StaffStudents({ owner }: { owner: boolean }) {
     });
   }
 
-  return <section className="card stack">
+  return <section className="ad-catalog stack">
+    <div className="ad-head"><h2>Student accounts</h2><p>Search the directory for an account support request.</p></div>
+    {summary && <dl className="ad-student-summary">
+      <div><dt>Learner accounts</dt><dd>{summary.total}</dd></div>
+      <div><dt>Effective Premium access</dt><dd>{summary.premium}</dd></div>
+    </dl>}
     <form className="stack" onSubmit={search}>
       <label className="field">Support reason
         <input name="purpose" required maxLength={300} placeholder="Why are you opening student records?" />
@@ -73,7 +87,7 @@ export function StaffStudents({ owner }: { owner: boolean }) {
     {mfa && <RecentMfa onVerified={() => { setMfa(false); setError(""); }} />}
     {page && query && <>
       {page.items.length === 0 && <p role="status">No matching students.</p>}
-      {page.items.map((row) => <div className="notice row between" key={row.id} style={{ flexWrap: "wrap" }}>
+      {page.items.map((row) => <div className="ad-student-row row between" key={row.id} style={{ flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <strong>{row.name || row.email || "Student"}</strong>
           {row.name && row.email && <div className="muted">{row.email}</div>}

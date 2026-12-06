@@ -120,14 +120,14 @@ export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boo
   </div>;
 
   return <>
-    <div className="card stack">
-      <div className="row between wraprow"><h2>Mock builder</h2>
+    <div className="ad-catalog stack">
+      <div className="ad-head row between wraprow"><h2>Mock builder</h2>
         {btn(<>New mock {icon("plus",14)}</>,() => { setPaper(null);show("create"); },"primary",{ disabled: unavailable || !formats.length })}</div>
       {!panel && status}
       {loading ? <p role="status">Loading mock papers…</p> : !catalog?.items.length ? <p className="empty">No mock papers.</p> :
-        <div className="tablewrap"><table>
-          <thead><tr><th>Paper</th><th>Kind</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{catalog.items.map((row) => <tr key={row.id}>
+        <div className="tablewrap ad-list"><table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Paper</th><th scope="col">Kind</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody role="rowgroup">{catalog.items.map((row) => <tr role="row" key={row.id}>
             <td>{row.title}</td><td>{row.kind}</td><td>{row.access}</td><td>{tag(row.status,row.status === "published" ? "good" : "warn")}</td>
             <td><div className="row wraprow">
               {btn("Edit",() => loadPaper(row.id,"edit"),"outline smallbtn",{ disabled: unavailable })}
