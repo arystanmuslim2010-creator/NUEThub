@@ -1,0 +1,64 @@
+/* Recall, context and result surfaces from reference-source/workshop/vocab/style.css. */
+.vocabulary-deck .vocab-library { margin-top: 30px; }
+.vocabulary-deck .vocab-library-head { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; margin-bottom: 15px; }
+.vocabulary-deck .vocab-library h2 { font-size: 24px; font-weight: 500; letter-spacing: -.04em; margin: 0; }
+.vocabulary-deck .vocab-library-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.vocabulary-deck .vocab-library-controls :is(input,select) { min-width: 0; max-width: 190px; min-height: 43px; border-radius: 12px; background: var(--redesign-panel); color: var(--ink); }
+.vocabulary-deck .vocab-word-list { margin: 0; padding: 0; }
+.vocabulary-deck .vocab-word-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) minmax(120px,auto); gap: 15px; align-items: center; padding: 12px 14px; min-height: 60px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.vocabulary-deck .vocab-word-row strong { font-size: 15px; font-weight: 500; }
+.vocabulary-deck .vocab-word-row .word-definition { font-size: 13px; color: var(--muted); }
+.vocab-interior .vocab-session-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+.vocab-interior .vocab-session-head h1 { font-size: 21px; font-weight: 500; letter-spacing: -.035em; margin: 0 0 4px; }
+.vocab-interior .vocab-session-head p { font-size: 12px; color: var(--muted); margin: 0; }
+.vocab-interior .vocab-session-timing { display: flex; align-items: center; gap: 12px; }
+.vocab-interior .vocab-session-timing .timer-value { font-variant-numeric: tabular-nums; font-size: 25px; font-weight: 500; letter-spacing: -.04em; min-width: 70px; text-align: right; }
+.vocab-interior .vocab-session-track { display: flex; gap: 6px; margin: 7px 0 23px; max-width: 700px; }
+.vocab-interior .vocab-session-track span { height: 5px; border-radius: 8px; background: var(--line); flex: 1; }
+.vocab-interior .vocab-session-track [data-complete=true] { background: var(--primary); }
+.vocab-interior .vocab-session-track [data-current=true] { background: color-mix(in srgb,var(--primary) 46%,var(--line)); }
+.vocab-interior .vocab-card-area { max-width: 850px; margin: 0 auto; display: grid; gap: 18px; }
+.vocab-interior .vocab-card {
+  min-height: 330px; position: relative; isolation: isolate; overflow: hidden; border-radius: 34px; background: var(--redesign-panel);
+  color: var(--ink); padding: 32px 36px; text-align: center; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; width: 100%;
+}
+.vocab-interior .vocab-card-art { position: absolute; inset: 0; z-index: -1; mask-image: linear-gradient(90deg,transparent 45%,black); opacity: .39; pointer-events: none; }
+.vocab-interior .vocab-card .card-word { font-weight: 500; letter-spacing: -.065em; font-size: clamp(43px,7vw,83px); line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+.vocab-interior .vocab-card .reveal-hint { font-size: 14px; color: var(--muted); margin: 16px 0; }
+.vocab-interior .vocab-card[data-revealed=true] .card-word { font-size: clamp(33px,5vw,58px); margin: 0 0 13px; }
+.vocab-interior .vocab-card .definition { max-width: 620px; font-size: 20px; line-height: 1.5; font-weight: 500; margin: 0 0 8px; }
+.vocab-interior .vocab-card .translation { font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+.vocab-interior .vocab-card .example { font-size: 14px; max-width: 650px; line-height: 1.65; color: var(--muted); margin: 0; }
+.vocab-interior .vocab-recall-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 560px; width: 100%; margin: 0 auto; }
+.vocab-interior .vocab-recall-actions .btn { min-height: 52px; }
+.vocab-interior .vocab-quiz-area { max-width: 850px; margin: 0 auto; }
+.vocab-interior .vocab-quiz-area .quiz-question { font-size: clamp(22px,3vw,35px); letter-spacing: -.035em; }
+.vocab-interior .vocab-result-surface { background: var(--redesign-panel); border-radius: 34px; padding: 30px 36px; position: relative; isolation: isolate; overflow: hidden; }
+.vocab-interior .vocab-result-surface h1 { font-weight: 500; letter-spacing: -.055em; font-size: clamp(29px,4vw,51px); line-height: 1.1; margin: 0 0 17px; }
+.vocab-interior .vocab-result-surface p { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
+.vocab-interior .vocab-result-list { max-width: 850px; margin: 25px 0 0; padding: 0; }
+.vocab-interior .vocab-result-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 11px 8px; border-radius: 12px; }
+.vocab-interior .vocab-result-row strong { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.vocab-interior .btn.primary { background: var(--redesign-gold); color: #191409; }
+.vocab-interior .vocab-result-surface > .btn { margin-top: 18px; }
+@media(max-width:720px) {
+  .vocabulary-deck .vocab-library { margin-top: 24px; }
+  .vocabulary-deck .vocab-library-controls { width: 100%; }
+  .vocabulary-deck .vocab-library-controls :is(input,select) { flex: 1; max-width: none; }
+  .vocabulary-deck .vocab-word-row { grid-template-columns: minmax(0,1fr) minmax(88px,auto); gap: 2px 9px; padding: 11px 6px; }
+  .vocabulary-deck .vocab-word-row .word-definition { grid-row: 2; font-size: 11px; }
+  .vocabulary-deck .vocab-word-row .word-status { grid-column: 2; grid-row: 1 / 3; }
+  .vocab-interior .vocab-session-head { gap: 8px; margin-bottom: 13px; }
+  .vocab-interior .vocab-session-head h1 { font-size: 16px; }
+  .vocab-interior .vocab-session-head p { font-size: 11px; }
+  .vocab-interior .vocab-session-timing { gap: 6px; flex-wrap: wrap; }
+  .vocab-interior .vocab-session-timing .timer-value { font-size: 21px; min-width: 50px; }
+  .vocab-interior .vocab-card { min-height: 300px; border-radius: 25px; padding: 24px 17px; }
+  .vocab-interior .vocab-card .card-word { font-size: clamp(35px,11vw,54px); }
+  .vocab-interior .vocab-card[data-revealed=true] .card-word { font-size: 34px; }
+  .vocab-interior .vocab-card .definition { font-size: 17px; }
+  .vocab-interior .vocab-card .translation, .vocab-interior .vocab-card .example { font-size: 13px; }
+  .vocab-interior .vocab-recall-actions { gap: 8px; }
+  .vocab-interior .vocab-result-surface { padding: 25px 20px; border-radius: 25px; }
+}

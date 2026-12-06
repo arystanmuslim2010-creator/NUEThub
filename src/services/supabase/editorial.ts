@@ -1,7 +1,7 @@
 import { contentFields, readSafeBlocks, uuid, type SafeBlock } from "./content";
 import { ApiError } from "./apiError";
 import type { Json } from "./database";
-import { rpc } from "./rpc";
+import { rpc, type RpcArgs } from "./rpc";
 
 export interface EditorialDraft {
   subject_id: string;
@@ -54,18 +54,26 @@ export interface EditorialQuestion {
   difficulty: EditorialDraft["difficulty"];
   tier: EditorialDraft["access_tier"];
   sectionCode: "math" | "ctps" | null;
+  snippet?: string;
+  version?: number;
 }
 
 export type QuestionScope = { owner_kind: "bank" }
   | { owner_kind: "stage"; stage_id: string }
   | { owner_kind: "mock"; mock_paper_id: string; mock_section_code: "math" | "ctps" };
 
-export async function getEditorialQuestions(scope: QuestionScope, archive: boolean, after?: string, signal?: AbortSignal) {
+export type BankCatalogFilters = Omit<RpcArgs<"admin_bank_catalog">, "archived" | "after_id">;
+export type CatalogFilters = Omit<RpcArgs<"admin_media_catalog">, "collection" | "after_id">;
+
+export async function getEditorialQuestions(scope: QuestionScope, archive: boolean, after?: string, signal?: AbortSignal, filters?: BankCatalogFilters) {
   const parent = scope.owner_kind === "stage" ? scope.stage_id : scope.owner_kind === "mock" ? scope.mock_paper_id : undefined;
-  const result = contentFields(await rpc("admin_question_list", {
+  const result = contentFields(scope.owner_kind === "bank" ? await rpc("admin_bank_catalog", {
+    archived: archive, after_id: after, ...filters,
+  }, signal) : await rpc("admin_question_list", {
     scope: scope.owner_kind, parent_id: parent, archive_only: archive, after_id: after, page_size: 50,
   }, signal));
   return {
+    total: typeof result.total === "number" ? integer(result.total) : null,
     items: list(result.items, (value): EditorialQuestion => {
       const row = contentFields(value);
       return { id: id(row.id), number: row.bank_number === null ? null : integer(row.bank_number),
@@ -73,6 +81,8 @@ export async function getEditorialQuestions(scope: QuestionScope, archive: boole
         draftRevisionId: row.draft_revision_id === null ? null : id(row.draft_revision_id),
         liveRevisionId: row.live_revision_id === null ? null : id(row.live_revision_id),
         status: oneOf(row.status, archiveStatuses), difficulty: oneOf(row.difficulty, difficulties), tier: oneOf(row.access_tier, tiers),
+        snippet: typeof row.snippet === "string" ? row.snippet : undefined,
+        version: typeof row.version_no === "number" ? integer(row.version_no) : undefined,
         sectionCode: row.mock_section_code === null ? null : oneOf(row.mock_section_code, ["math", "ctps"] as const) };
     }),
     next: result.next_cursor === null ? null : id(result.next_cursor),
@@ -98,8 +108,8 @@ export async function getEditorialTaxonomy(signal?: AbortSignal) {
   };
 }
 
-export async function getEditorialDraft(questionId: string, revisionId?: string) {
-  const result = contentFields(await rpc("admin_get_draft", { question_id: questionId, revision_id: revisionId }));
+export async function getEditorialDraft(questionId: string, revisionId?: string, signal?: AbortSignal) {
+  const result = contentFields(await rpc("admin_get_draft", { question_id: questionId, revision_id: revisionId }, signal));
   const raw = contentFields(result.draft);
   const draft: EditorialDraft = {
     subject_id: id(raw.subject_id), topic_id: raw.topic_id === null ? null : id(raw.topic_id),
@@ -111,7 +121,8 @@ export async function getEditorialDraft(questionId: string, revisionId?: string)
     rights_confirmed: raw.rights_confirmed === true,
     correct_option_id: id(raw.correct_option_id), source: string(raw.source), license: string(raw.license),
   };
-  return { draft, revisionId: id(result.revision_id), revision: integer(contentFields(result.question).change_revision) };
+  const question = contentFields(result.question);
+  return { draft, revisionId: id(result.revision_id), revision: integer(question.change_revision), ownerKind: question.owner_kind };
 }
 
 export async function saveEditorialDraft(draft: EditorialDraft, requestId: string, scope: QuestionScope,
@@ -173,8 +184,8 @@ export async function commitEditorialImport(review: ImportReview, requestId: str
   return integer(result.count);
 }
 
-export async function getEditorialReports() {
-  const result = contentFields(await rpc("admin_reports", { status_filter: null, page_size: 50 }));
+export async function getEditorialReports(signal?: AbortSignal) {
+  const result = contentFields(await rpc("admin_reports", { status_filter: null, page_size: 50 }, signal));
   return list(result.items, (value) => {
     const row = contentFields(value);
     return { id: id(row.id), questionId: id(row.question_id), revisionId: id(row.revision_id),

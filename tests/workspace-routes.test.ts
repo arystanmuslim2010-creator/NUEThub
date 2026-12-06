@@ -40,6 +40,15 @@ describe("workspace URLs", () => {
     expect(read("/workspace/question-bank?subject=" + subject)).toEqual({ area: "unknown" });
   });
 
+  it("preserves a bank topic on direct entry and session return", () => {
+    const bank = { page: "bank" as const, topic: subject, id: session };
+    const href = studentHref(bank);
+    expect(read(href)).toMatchObject(bank);
+    expect(read(studentHref({ page: "bank", topic: bank.topic }))).toMatchObject({ page: "bank", topic: subject });
+    expect(read("/workspace/question-bank?topic=bad")).toEqual({ area: "unknown" });
+    expect(read("/workspace/mocks?topic=" + subject)).toEqual({ area: "unknown" });
+  });
+
   it("pushes actual navigations, skips duplicate URLs and replaces the callback entry", () => {
     const push = vi.spyOn(window.history, "pushState");
     const replace = vi.spyOn(window.history, "replaceState");

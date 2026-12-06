@@ -1,0 +1,3 @@
+# Preserve imported handoff assets byte-for-byte, including upstream whitespace.
+src/landing/diamonds/fragment.glsl -text -whitespace
+public/fonts/Poppins-OFL.txt -text -whitespace

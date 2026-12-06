@@ -21,7 +21,7 @@ it("explains an email rate limit without retrying or claiming a recovery link wa
   const root = createRoot(host);
   try {
     await act(async () => root.render(<AuthEntry recovery={false} onRecovered={() => {}} callbackError="" />));
-    const reset = [...host.querySelectorAll("button")].find((button) => button.textContent === "Reset your password")!;
+    const reset = [...host.querySelectorAll("button")].find((button) => button.textContent === "Forgot password?")!;
     await act(async () => reset.click());
     host.querySelector<HTMLInputElement>("input[name=email]")!.value = "learner@example.invalid";
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());

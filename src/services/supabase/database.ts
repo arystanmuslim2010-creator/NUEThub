@@ -35,6 +35,9 @@ export type Database = {
 "admin_archive_mock":
 { Args: { "expected_revision": number,"manifest_hash": string,"request_id": string,"review_id": string }; Returns: Json
                            },
+"admin_content_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_asset_location":
 { Args: { "asset_id": string,"revision_id": string }; Returns: Json
                            },
@@ -66,6 +69,14 @@ export type Database = {
 { Args: { "word_id": string }; Returns: Json
                            },
 "admin_get_student": { Args: { target_account_id: string; purpose: string }; Returns: Json };
+"admin_access_policy": { Args: Record<string, never>; Returns: Json };
+"admin_editorial_audit_page": { Args: { category?: string; before_id?: string }; Returns: Json };
+"admin_discard_restored_bank_draft": { Args: { question_id: string; expected_revision: number; reason: string; request_id: string }; Returns: Json };
+"admin_publish_free_policy": { Args: { expected_version: number; allowances: Json; reason: string; request_id: string }; Returns: Json };
+"admin_student_summary": { Args: Record<string, never>; Returns: Json };
+"admin_content_activity": { Args: Record<string, never>; Returns: Json };
+"admin_catalog_archive": { Args: { collection: string; search?: string; after_id?: string }; Returns: Json };
+"admin_change_archive_draft": { Args: { collection: string; item_id: string; expected_revision: number; operation: string; reason: string; request_id: string }; Returns: Json };
 "dodo_my_billing": { Args: Record<string, never>; Returns: Json };
 "dodo_admin_billing": { Args: { target: string; purpose: string }; Returns: Json };
 "dodo_webhook_failures": { Args: Record<string, never>; Returns: Json };
@@ -98,6 +109,10 @@ export type Database = {
 "admin_question_list":
 { Args: { "after_id"?: string,"archive_only"?: boolean,"page_size"?: number,"parent_id"?: string,"scope": string }; Returns: Json
                            },
+"admin_bank_catalog":
+{ Args: { archived?: boolean; after_id?: string; search_text?: string; status_filter?: string; subject_filter?: string; topic_filter?: string; level_filter?: string; access_filter?: string }; Returns: Json },
+"admin_media_catalog":
+{ Args: { collection: "mock" | "word"; after_id?: string; search_text?: string; status_filter?: string; access_filter?: string; topic_filter?: string }; Returns: Json },
 "admin_report_resolve":
 { Args: { "expected_revision": number,"new_status": string,"reason": string,"report_id": string,"request_id": string }; Returns: Json
                            },
@@ -305,6 +320,9 @@ export type Database = {
 "start_vocab":
 { Args: { "minutes": number,"mode": string,"request_id": string }; Returns: Json
                            },
+"start_vocab_practice":
+{ Args: { "minutes": number,"practice_states": string[],"request_id": string }; Returns: Json
+                           },
 "submit_exam_section":
 { Args: { "attempt_id": string,"expected_section_revision": number,"request_id": string,"section_id": string }; Returns: Json
                            },
@@ -318,6 +336,9 @@ export type Database = {
 { Args: { "after_id"?: string,"after_term"?: string,"due_only"?: boolean,"page_size"?: number,"search"?: string }; Returns: Json
                            },
 "vocab_summary":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"vocab_practice_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            }
           }

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { App, WorkspaceBrand } from "./App";
+import { App } from "./App";
+import { BrandImage } from "../components/BrandImage";
+import { DiamondField } from "../landing/DiamondField";
 import { AuthEntry } from "./AuthEntry";
+import { PublicAppearance } from "./PublicAppearance";
 import { readAccount, type WorkspaceAccount } from "../services/supabase/account";
 import { supabase } from "../services/supabase/client";
 import { transportApiError } from "../services/supabase/apiError";
@@ -15,6 +18,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
   const [account, setAccount] = useState<WorkspaceAccount | null>(null);
   const [entryError, setEntryError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [motionPaused, setMotionPaused] = useState(false);
   const bootstrap = useRef<{ actor: string; id: string } | null>(null);
   const callback = useRef<Promise<void> | null>(null);
 
@@ -87,7 +91,7 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
 
   const pending = loadingCallback || session === undefined;
   if (account && account.id === session?.user.id && !recovery && !pending) {
-    return <App key={account.id} account={account} route={route} address={address} onSignOut={signOut}
+    return <App key={account.id} account={account} email={session.user.email} route={route} address={address} onSignOut={signOut}
       onAccount={(updated) => {
         setAccount((current) => current?.id === updated.id && current.profile.revision <= updated.profile.revision
           ? updated : current);
@@ -95,10 +99,13 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
   }
 
   return (
-    <>
-      <header className="top"><div className="wrap top-inner">
-        <WorkspaceBrand onClick={() => { window.location.href = "/"; }} />
-      </div></header>
+    <div className="auth-shell">
+      <DiamondField paused={motionPaused} />
+      <div className="auth-veil" aria-hidden="true" />
+      <header className="quiet-auth-header">
+        <a className="brand" href="/"><BrandImage /></a>
+        <div className="row"><PublicAppearance /><a href="/">← Back to home</a></div>
+      </header>
       <main id="app" className="page-main">
         {pending ? <div className="wrap"><p role="status">Checking your session…</p></div>
           : recovery || !session ? (
@@ -114,6 +121,11 @@ export function WorkspaceEntry({ route, address }: { route: WorkspaceRoute; addr
             </div>
           )}
       </main>
-    </>
+      <footer className="quiet-auth-footer">
+        <span>NUEThub · Independent NUET preparation</span>
+        <button className="auth-link" type="button" aria-pressed={motionPaused}
+          onClick={() => setMotionPaused((paused) => !paused)}>{motionPaused ? "Resume motion" : "Pause motion"}</button>
+      </footer>
+    </div>
   );
 }

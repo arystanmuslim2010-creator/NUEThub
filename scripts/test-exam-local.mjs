@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { browserQa,localQa,otp,rpcData,workspacePage } from "./local-qa.mjs";
 
-const app="http://127.0.0.1:55176";
+const app=process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55176";
 const output="coverage/m4";
 const { makeAccount,sql }=await localQa();
 const [admin,learner,premium]=await Promise.all([makeAccount("admin"),makeAccount(),makeAccount()]);
@@ -44,14 +44,16 @@ const result={ browser:browser.version(),viewports:[1440,390],imports:0,fullScor
   crossTabConflict:false,repeatSubmit:false,leaseAfterExpiry:false };
 try {
   const staff=await workspacePage(browser,app,admin,1440,1000);
-  await staff.button("Admin ↗").click();
-  await staff.nav.getByRole("button",{name:"Settings",exact:true}).click();
+  await staff.button("Admin").click();
+  await staff.go("Settings");
+  await staff.button("Security").click();
   await staff.button("Set up or verify authenticator").click();
   await staff.page.getByLabel("Authenticator code").fill(otp(factor.data.totp.secret));
   await staff.button("Verify").click();
   await staff.page.getByText("Authenticator verified for this session.").waitFor();
-  await staff.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
+  await staff.go("Mock Tests");
   const row=staff.page.getByRole("row").filter({hasText:title});
+  await row.locator("summary").click();
   await row.getByRole("button",{name:"Import paper",exact:true}).click();
   await staff.page.getByLabel("CSV or JSON file").setInputFiles({
     name:"full-mock.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({sections})),
@@ -62,6 +64,7 @@ try {
   await staff.button("Create mock draft").click();
   await staff.page.getByText("Mock draft imported.").waitFor();
   result.imports=60;
+  await row.locator("summary").click();
   await row.getByRole("button",{name:"Publish",exact:true}).click();
   const dialog=staff.page.getByRole("dialog",{name:"Publish mock"});
   await staff.snapshot(output+"/1440-staff-review.png");
@@ -70,9 +73,11 @@ try {
   await staff.context.close();
 
   const desktop=await workspacePage(browser,app,learner,1440,1000);
-  await desktop.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
-  await desktop.page.locator(".card").filter({has:desktop.page.getByRole("heading",{name:title,exact:true})})
+  await desktop.go("Mock Tests");
+  await desktop.page.locator(".exam-feature, .exam-ledger-row")
+    .filter({has:desktop.page.getByRole("heading",{name:title,exact:true})})
     .getByRole("button",{name:"Start test",exact:true}).click();
+  await desktop.page.getByRole("dialog",{name:"Ready to begin?"}).getByRole("button",{name:"Begin test",exact:true}).click();
   await desktop.page.getByRole("heading",{name:"Mathematics",exact:true}).waitFor();
   assert.equal(await desktop.page.getByText("Thinking item 1 "+stamp).count(),0);
   assert.equal(await desktop.page.getByText("Answer details released after finalization.").count(),0);
@@ -97,7 +102,7 @@ try {
   await desktop.context.close();
 
   const mobile=await workspacePage(browser,app,learner,390,844);
-  await mobile.nav.getByRole("button",{name:"Mock Tests",exact:true}).click();
+  await mobile.go("Mock Tests");
   await mobile.button("Resume exam").click();
   await mobile.page.getByRole("heading",{name:"Mathematics",exact:true}).waitFor();
   await mobile.page.evaluate(()=>{ Date.now=()=>0; });
@@ -110,7 +115,7 @@ try {
   await mobile.snapshot(output+"/390-exam.png");
   await mobile.button("Submit section").click();
   await mobile.button("Confirm").click();
-  await mobile.page.getByRole("heading",{name:"Ready for the next section?"}).waitFor();
+  await mobile.page.getByRole("heading",{name:"Section complete."}).waitFor();
   assert.equal(await mobile.page.getByText("Answer details released after finalization.").count(),0);
   await mobile.button("Start next section").click();
   await mobile.page.getByRole("heading",{name:"Critical Thinking & Problem Solving",exact:true}).waitFor();
@@ -120,7 +125,7 @@ try {
   await mobile.button("Confirm").click();
   await mobile.page.getByRole("heading",{name:"Your results",exact:true}).waitFor();
   await mobile.page.getByText("2 answered · 58 unanswered",{exact:true}).waitFor();
-  await mobile.button("Flagged").click();
+  await mobile.page.getByLabel("Review filter").selectOption("flagged");
   await mobile.page.getByText("Answer details released after finalization.",{exact:true}).waitFor();
   await mobile.snapshot(output+"/390-result.png");
   const score=await call(learner,"get_mock_result",{ attempt_id:first.attemptId });

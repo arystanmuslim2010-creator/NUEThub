@@ -1,3 +1,6 @@
+import { AdminRowActions } from "./AdminRowActions";
+import { AdminCatalogFilters } from "./AdminCatalogFilters";
+import type { CatalogFilters } from "../services/supabase/editorial";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect,useMemo,useRef,useState } from "react";
@@ -5,7 +8,7 @@ import { OrderedSelection } from "../components/OrderedSelection";
 import { QuestionContent } from "../components/QuestionContent";
 import { RecentMfa } from "../components/RecentMfa";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
-import { btn,icon,tag } from "../components/ui";
+import { bar,btn,icon,tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
 import { parseMockSections,questionImportColumns } from "../services/questionImport";
 import { questionProvenance } from "../services/questionProvenance";
@@ -22,18 +25,20 @@ type Section = EditorialMock["sections"][number];
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "The operation failed.";
 const sectionTitles = { math: "Mathematics",ctps: "Critical Thinking & Problem Solving" };
 
-export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
+export function StaffMockWorkspace({ publisher, initialDraft }: { publisher: boolean; initialDraft?: string }) {
   const [catalog,setCatalog] = useState<Awaited<ReturnType<typeof listEditorialMocks>>>(null);
   const [formats,setFormats] = useState<Awaited<ReturnType<typeof getEditorialTaxonomy>>["formats"]>([]);
   const [paper,setPaper] = useState<EditorialMock>(null);
   const [pinned,setPinned] = useState<Partial<Record<Section["code"],string[]>>>({});
   const [questions,setQuestions] = useState<EditorialQuestion[]>([]);
   const [selectedSection,setSelectedSection] = useState<Section["code"]>(null);
+  const [editorSection,setEditorSection] = useState<Section["code"]>(null);
   const [panel,setPanel] = useState<Panel>(null);
   const [review,setReview] = useState<EditorialReview>(null);
   const [inputReview,setInputReview] = useState<Awaited<ReturnType<typeof previewMockImport>>>(null);
   const [preview,setPreview] = useState<Awaited<ReturnType<typeof getEditorialDraft>>>(null);
   const [cursor,setCursor] = useState<string>(null);
+  const [filters,setFilters] = useState<CatalogFilters>({});
   const [reload,setReload] = useState(0);
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
@@ -42,19 +47,21 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
   const [notice,setNotice] = useState("");
   const lock = useRef(false);
   const savedRequest = useRef<{ key: string; id: string }>(null);
+  const openedInitialDraft = useRef(false);
+  const activeEditorSection = paper?.sections.some(({ code }) => code === editorSection) ? editorSection : paper?.sections[0]?.code;
   const scope = useMemo<QuestionScope>(() => ({ owner_kind: "mock",mock_paper_id: paper?.id,mock_section_code: selectedSection }),
     [paper?.id,selectedSection]);
 
   useEffect(() => {
     const operation = new AbortController();
     setLoading(true);
-    Promise.all([listEditorialMocks(cursor ?? undefined,operation.signal),getEditorialTaxonomy(operation.signal)])
+    Promise.all([listEditorialMocks(cursor ?? undefined,operation.signal,filters),getEditorialTaxonomy(operation.signal)])
       .then(([papers,taxonomy]) => {
         if (!operation.signal.aborted) { setCatalog(papers);setFormats(taxonomy.formats.filter(({ status }) => status === "published")); }
       }).catch((cause) => { if (!operation.signal.aborted) setError(message(cause)); })
       .finally(() => { if (!operation.signal.aborted) setLoading(false); });
     return () => operation.abort();
-  },[cursor,reload]);
+  },[cursor,reload,filters]);
 
   function run(operation: () => Promise<void>) {
     if (lock.current) return;
@@ -104,6 +111,11 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
       show(pane);
     });
   }
+  useEffect(() => {
+    if (!catalog || !initialDraft || openedInitialDraft.current) return;
+    openedInitialDraft.current = true;
+    loadPaper(initialDraft, "edit");
+  }, [catalog, initialDraft]);
   const status = <>{error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {mfa && <RecentMfa onVerified={() => { setMfa(false);setError("");setNotice("Verification complete. Repeat the requested action."); }} />}</>;
   const unavailable = loading || busy;
@@ -114,23 +126,29 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
   </div>;
 
   return <>
-    <div className="card stack">
-      <div className="row between wraprow"><h2>Mock builder</h2>
+    <div className="ad-catalog stack">
+      <div className="ad-head row between wraprow"><h2>Mock builder</h2>
         {btn(<>New mock {icon("plus",14)}</>,() => { setPaper(null);show("create"); },"primary",{ disabled: unavailable || !formats.length })}</div>
+      <AdminCatalogFilters label="Search mock papers" total={loading ? undefined : catalog?.total}
+        onSearch={(criteria) => { setCursor(null); setFilters(criteria); setError(""); }} />
       {!panel && status}
       {loading ? <p role="status">Loading mock papers…</p> : !catalog?.items.length ? <p className="empty">No mock papers.</p> :
-        <div className="tablewrap"><table>
-          <thead><tr><th>Paper</th><th>Kind</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{catalog.items.map((row) => <tr key={row.id}>
-            <td>{row.title}</td><td>{row.kind}</td><td>{row.access}</td><td>{tag(row.status,row.status === "published" ? "good" : "warn")}</td>
-            <td><div className="row wraprow">
+        <div className="tablewrap ad-list"><table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Paper</th><th scope="col">Type / access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody role="rowgroup">{catalog.items.map((row) => <tr role="row" key={row.id}>
+            <td><b>{row.title}</b><small className="ad-version">{row.sections} sections · {row.questions} questions · {row.seconds / 60} min</small></td>
+            <td>{row.kind === "full" ? "Full paper" : "Section test"}<small className="ad-version">{row.access}
+              {row.preview && " · Free preview live"}</small></td>
+            <td>{tag(row.status,row.status === "published" ? "good" : "warn")}
+              <small className="ad-version">{row.draft ? "Draft" : "Version"} {row.version}</small></td>
+            <td><AdminRowActions>
               {btn("Edit",() => loadPaper(row.id,"edit"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Preview",() => loadPaper(row.id,"preview"),"outline smallbtn",{ disabled: unavailable })}
               {btn("Import paper",() => loadPaper(row.id,"import"),"outline smallbtn",{ disabled: unavailable || row.status === "archived" })}
               {publisher && btn("Publish",() => loadPaper(row.id,"publish"),"primary smallbtn",{ disabled: unavailable })}
               {publisher && row.status === "published" && btn("Review archive",() => loadPaper(row.id,"archive"),
                 "danger smallbtn",{ disabled: unavailable })}
-            </div></td>
+            </AdminRowActions></td>
           </tr>)}</tbody>
         </table></div>}
       <div className="row wraprow">
@@ -171,8 +189,9 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
       </div>}
       {status}<div>{btn("Close",close,"outline",{ disabled: busy })}</div>
     </WorkspaceDialog>}
-    {(panel === "create" || panel === "edit") && <WorkspaceDialog title={paper ? "Edit mock paper" : "Create mock paper"} onClose={close} busy={busy}>
-      <form className="stack" onSubmit={(event) => {
+    {(panel === "create" || panel === "edit") && <WorkspaceDialog title={paper ? "Edit mock paper" : "Create mock paper"}
+      className="ad-editor-dialog" onClose={close} busy={busy}>
+      <form className="ad-editor-layout" onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const draft: MockDraft = { kind: paper?.kind ?? String(fields.get("kind")),title: String(fields.get("title")).trim(),
@@ -181,6 +200,8 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
           format_id: String(fields.get("format")),sections: paper ? { ...pinned } : {} };
         run(async () => { await saveEditorialMock(draft,requestId(draft),paper ?? undefined); completed("Mock draft saved."); });
       }}>
+        <section className="ad-surface ad-question-content stack">
+        <h3>Paper details</h3>
         {!paper && <label className="field">Kind<select name="kind">
           <option value="full">Full test</option><option value="math">Mathematics only</option>
           <option value="thinking">Critical Thinking &amp; Problem Solving</option>
@@ -198,13 +219,17 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
         </div>
         <label className="row"><input name="preview" type="checkbox" style={{ width: "auto" }} defaultChecked={paper?.preview} />
           Offer this paper as a lifetime Free preview</label>
-        {paper?.sections.map((section) => {
+        {paper && <nav className="admin-queue-tabs ad-tabs" aria-label="Paper sections">{paper.sections.map((section) =>
+          <button type="button" key={section.code} aria-pressed={section.code === activeEditorSection}
+            onClick={() => setEditorSection(section.code)}>{section.title}</button>)}</nav>}
+        {paper?.sections.filter(({ code }) => code === activeEditorSection).map((section) => {
           const choices = questions.filter((question) => question.sectionCode === section.code);
           const selected = pinned[section.code] ?? [];
-          return <div className="card stack" key={section.code}>
-            <div className="row between wraprow"><h3>{section.title}</h3>
+          return <div className="stack" key={section.code}>
+            <div className="ad-builder-title"><h3>{section.title}</h3>
               {btn("Manage questions",() => { close();setSelectedSection(section.code); },"outline smallbtn",{ type: "button",disabled: busy })}</div>
             <p className="muted small">{selected.length} / {section.count} required · {section.duration / 60} min</p>
+            {bar(Math.min(100, selected.length / section.count * 100))}
             <OrderedSelection label={section.title + " question order"} items={[
               ...choices.map((item) => ({ id: item.id,title: "Question " + item.id.slice(0,8) + " · " + item.status })),
               ...selected.filter((id) => !choices.some((item) => item.id === id))
@@ -216,6 +241,11 @@ export function StaffMockWorkspace({ publisher }: { publisher: boolean }) {
         {status}
         <div className="row between">{btn("Cancel",close,"outline",{ type: "button",disabled: busy })}
           {btn("Save draft",undefined,"primary",{ type: "submit",disabled: busy })}</div>
+        </section>
+        <aside className="ad-inspector"><div className="ad-revision"><h3>Revision</h3>
+          <strong>{paper ? "Revision " + paper.revision : "New paper draft"}</strong>
+          <p>Timed sections use their published format. Questions belong to this paper.</p>
+        </div></aside>
       </form>
     </WorkspaceDialog>}
     {(panel === "publish" || panel === "archive") && <WorkspaceDialog title={panel === "publish" ? "Publish mock" : "Review mock archive"}

@@ -1,28 +1,39 @@
 import { useEffect, useRef, useState } from "react";
+import { DiamondField } from "../landing/DiamondField";
 import { QuestionContent } from "../components/QuestionContent";
-import { bar, btn, header, icon, metric, tag } from "../components/ui";
+import { btn, header, icon, metric, tag } from "../components/ui";
 import { ApiError } from "../services/supabase/apiError";
-import { getVocabulary, listWords, openVocabulary, resumeVocabulary, updateVocabulary,
-  type VocabularyAction, type VocabularyMinutes, type VocabularyMode, type VocabularySession } from "../services/supabase/vocabulary";
+import { getVocabulary, getVocabularyPracticeCounts, listWords, openVocabulary, resumeVocabulary, updateVocabulary,
+  vocabularyPracticeStates, type VocabularyAction, type VocabularyMinutes, type VocabularyMode,
+  type VocabularyPracticeState, type VocabularySession } from "../services/supabase/vocabulary";
+import "./vocab-session.css";
 
 const message = (error: unknown) => error instanceof Error ? error.message : "Vocabulary could not be loaded.";
 const modes = [
-  ["book", "Flashcards", "Recall the meaning, then flip to reveal the explanation.", "cards"],
-  ["target", "Context Practice", "Choose the option that best completes a sentence.", "context"],
-  ["refresh", "Smart Review", "Revisit words that are due for review.", "review"],
+  ["mixed", "Cards + test"],
+  ["cards", "Flashcards"],
+  ["context", "Practice"],
+  ["review", "Review due"],
 ] as const;
+const practiceLabels = { new: "New", still_learning: "Learning", known: "Known", learned: "Learned", needs_review: "Needs review" };
 const percent = (n: number, total: number) => total ? Math.round(n * 100 / total) : 0;
 const timerLabel = (seconds: number) =>
   Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 
-export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
+export function Vocabulary({ resumeId, quickStart, practiceStates, onPracticeStates, onSession, onReturn }: {
   resumeId?: string; quickStart?: boolean; onSession: (id: string) => void; onReturn: () => void;
+  practiceStates: VocabularyPracticeState[] | null; onPracticeStates: (states: VocabularyPracticeState[] | null) => void;
 }) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getVocabulary>>>(null);
   const [library, setLibrary] = useState<Awaited<ReturnType<typeof listWords>>>(null);
   const [session, setSession] = useState<VocabularySession>(null);
   const [search, setSearch] = useState("");
   const [dueOnly, setDueOnly] = useState(false);
+  const [mode, setMode] = useState<VocabularyMode>("mixed");
+  const [minutes, setMinutes] = useState<VocabularyMinutes>(5);
+  const [practiceCounts, setPracticeCounts] = useState<Awaited<ReturnType<typeof getVocabularyPracticeCounts>>>(null);
+  const [practiceCountsError, setPracticeCountsError] = useState(false);
+  const premium = summary?.access.plan === "premium";
   const [more, setMore] = useState(false);
   const [choice, setChoice] = useState<string>(null);
   const [loading, setLoading] = useState(true);
@@ -95,6 +106,17 @@ export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
   }, [search, dueOnly, reload, session]);
 
   useEffect(() => {
+    if (session || mode !== "context" || !premium) return;
+    const operation = new AbortController();
+    setPracticeCounts(null);
+    setPracticeCountsError(false);
+    getVocabularyPracticeCounts(operation.signal).then((data) => {
+      if (!operation.signal.aborted) setPracticeCounts(data);
+    }).catch(() => { if (!operation.signal.aborted) setPracticeCountsError(true); });
+    return () => operation.abort();
+  }, [mode, premium, reload, session]);
+
+  useEffect(() => {
     if (!session || session.status !== "open") return;
     const operation = new AbortController();
     const allowance = Date.parse(session.deadline) - Date.parse(session.now);
@@ -143,7 +165,8 @@ export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
   }
 
   function start(mode: VocabularyMode, minutes: VocabularyMinutes) {
-    return execute("start:" + mode + minutes, (key) => openVocabulary(mode, minutes, key));
+    const filters = mode === "context" && practiceStates !== null ? [...practiceStates].sort() : undefined;
+    return execute(JSON.stringify(["start", mode, minutes, filters]), (key) => openVocabulary(mode, minutes, key, filters));
   }
   function act(action: VocabularyAction) {
     return execute(session.id + ":" + session.position + ":" + JSON.stringify(action), (key) => updateVocabulary(session, action, key));
@@ -167,27 +190,25 @@ export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
   const alert = error && <p role="alert">{error}</p>;
   if (session && session.status !== "open") {
     const result = session.result;
-    return <div className="wrap">
-      {header("Quick learning", session.status === "expired" ? "Session time is up" :
-        session.status === "revoked" ? "Session closed" : "Session complete", "")}
-      <div className="card" style={{ maxWidth: 700 }}>
+    return <div className="wrap vocab-interior">
+      <div className="vocab-result-surface">
+        <div className="vocab-card-art" aria-hidden="true"><DiamondField still /></div>
+        <h1>{session.status === "expired" ? "Session time is up" :
+          session.status === "revoked" ? "Session closed" : "Session complete"}</h1>
         <div className="grid2">
           {metric("Flashcards reviewed", result.recallReviewed, result.recallKnown + " recalled")}
           {session.flow !== "recall" && metric("Context accuracy", result.contextAnswered ? percent(result.contextCorrect, result.contextAnswered) + "%" : "—",
             result.contextCorrect + " / " + result.contextAnswered + " questions")}
         </div>
-        {result.outcomes.length > 0 && <div className="tablewrap">
-          <table><thead><tr><th>Word</th><th>Result</th></tr></thead>
-            <tbody>{result.outcomes.map((word, index) => <tr key={index}>
-              <td>{word.term}</td><td>{tag(word.status, word.status === "Known" || word.status === "Learned" ? "good" : "")}</td>
-            </tr>)}</tbody></table>
-        </div>}
-        <div className="line" />
         <p className="muted">Your acknowledged progress has been saved.</p>
         {result.nextDue && <p className="small muted">Next review {new Date(result.nextDue).toLocaleString()}</p>}
         {alert}
         {btn("Back to Vocabulary", back, "primary")}
       </div>
+      {result.outcomes.length > 0 && <ul className="vocab-result-list">{result.outcomes.map((word, index) =>
+        <li className="vocab-result-row" key={index}><strong>{word.term}</strong>
+          {tag(word.status, word.status === "Known" || word.status === "Learned" ? "good" : "")}
+        </li>)}</ul>}
     </div>;
   }
 
@@ -196,38 +217,40 @@ export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
     const showCard = session.flow === "legacy" ? session.mode !== "context" && item.known === null : session.phase === "recall";
     const disabled = busy || !online || seconds === 0;
     const next = () => act({ type: session.position + 1 >= session.items.length ? "finish" : "advance" });
-    return <div className="wrap">
-      {header(session.flow === "phased" ? (showCard ? "Study · 1 of 2" : "Test · 2 of 2") : "Vocabulary session",
-        showCard ? "Flashcards" : session.flow === "phased" ? "Vocabulary test" : "Context practice",
-        session.minutes + "-minute session · " + (session.position + 1) + " of " + session.items.length,
-        btn("Finish session", () => act({ type: "finish" }), "outline", { disabled }))}
-      <div style={{ maxWidth: 720, margin: "0 auto" }}>
-        <div className="row between" style={{ marginBottom: 12 }}>
-          <span className="small muted">{showCard ? "Recall the meaning" : "Apply the word"}</span>
-          {tag(<span aria-label="Time remaining">{timerLabel(seconds)}</span>)}
-        </div>
-        <div style={{ marginBottom: 20 }}>{bar(percent(session.position, session.items.length))}</div>
+    return <div className="wrap vocab-interior">
+      <header className="vocab-session-head"><div>
+        <h1>{showCard ? "Flashcards" : session.flow === "phased" ? "Vocabulary test" : "Context practice"}</h1>
+        <p>{session.minutes}-minute session · {session.position + 1} of {session.items.length}
+          {session.flow === "phased" ? showCard ? " · Study 1 of 2" : " · Test 2 of 2" : ""}</p>
+      </div><div className="vocab-session-timing">
+        <span role="timer" className="timer-value" aria-label="Time remaining">{timerLabel(seconds)}</span>
+        {btn("Save & exit", back, "outline", { disabled: busy })}
+        {btn("Finish session", () => act({ type: "finish" }), "outline", { disabled })}
+      </div></header>
+      <div className="vocab-session-track" aria-hidden="true">{session.items.map((entry, index) =>
+        <span key={entry.id} data-complete={index < session.position} data-current={index === session.position} />)}</div>
+      <div className={showCard ? "vocab-card-area" : "vocab-quiz-area"}>
         {!online && <p role="status">You’re offline. The session clock continues.</p>}
         {alert}
         {showCard ? <>
-          <button className="flashcard" aria-label={item.meaning ? "Word meaning" : "Flip vocabulary card"}
-            aria-disabled={disabled || Boolean(item.meaning)}
-            onClick={() => { if (!disabled && !item.meaning) act({ type: "reveal" }); }}>
-            <div>
-              <div className="eyebrow">{item.meaning ? "Meaning" : "Academic vocabulary"}</div>
-              <strong style={{ marginTop: 17 }}>{item.meaning?.translation ?? item.term}</strong>
-              <p>{item.meaning?.definition ?? "Try to recall the meaning"}</p>
-              {item.meaning ? <QuestionContent blocks={item.meaning.examples} /> :
-                <p style={{ color: "#a5b4a1", fontSize: 12 }}>Tap to flip</p>}
-            </div>
-          </button>
-          <div className="grid2" style={{ marginTop: 16 }}>
-            {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled: disabled || !item.meaning })}
-            {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled: disabled || !item.meaning })}
-          </div>
-        </> : item.context ? <div className="card">
-          <div className="eyebrow">FILL IN THE BLANK</div>
-          <div className="question"><QuestionContent blocks={item.context.prompt} /></div>
+          <article className="flashcard vocab-card" data-revealed={Boolean(item.meaning)}>
+            <span className="vocab-card-art" aria-hidden="true"><DiamondField still /></span>
+            <strong className="card-word">{item.term}</strong>
+            {item.meaning ? <>
+              <span className="definition">{item.meaning.definition}</span>
+              <span className="translation">{item.meaning.translation}</span>
+              <div className="example"><QuestionContent blocks={item.meaning.examples} /></div>
+            </> : <>
+              <span className="reveal-hint">Try to recall the meaning first.</span>
+              {btn(<>Show meaning <span aria-hidden="true">↗</span></>, () => act({ type: "reveal" }), "outline", { disabled })}
+            </>}
+          </article>
+          {item.meaning && <div className="vocab-recall-actions">
+            {btn("Still learning", () => act({ type: "recall", known: false }), "outline", { disabled })}
+            {btn("Known", () => act({ type: "recall", known: true }), "primary", { disabled })}
+          </div>}
+        </> : item.context ? <div className="quiz-sheet">
+          <div className="question quiz-question"><QuestionContent blocks={item.context.prompt} /></div>
           <div className="answers">
             {item.context.options.map((option, index) => <button key={option.id}
               className={"answer " + (item.answer ? option.id === item.answer.key ? "correct" :
@@ -257,69 +280,108 @@ export function Vocabulary({ resumeId, quickStart, onSession, onReturn }: {
   const rule = summary?.access.features.find((feature) => feature.code === "vocab");
   const outOfQuota = rule?.limit != null && rule.used >= rule.limit;
   const limited = busy || !online || !summary || Boolean(summary.active) || outOfQuota || !rule?.enabled;
-  return <div className="wrap">
-    {header("5–10 minute learning", "Vocabulary", "Learn high-value academic words with short daily sessions.")}
+  const selectedStates: readonly VocabularyPracticeState[] = practiceStates ?? vocabularyPracticeStates;
+  const eligible = practiceCounts && selectedStates.reduce((total, state) => total + practiceCounts[state], 0);
+  const noPracticeMatches = mode === "context" && (eligible === 0 ||
+    (!practiceCounts && !practiceCountsError) ||
+    (practiceStates !== null && (!practiceCounts || practiceStates.length === 0)));
+  return <div className="wrap vocabulary-deck">
+    <div className="page-head"><h1>Vocabulary</h1></div>
     {alert}
     {!online && <p role="status">You’re offline. Connect to start or resume a session.</p>}
     {loading && <p role="status">Loading Vocabulary…</p>}
     {!loading && !summary && btn("Retry", () => { setError(""); setReload((value) => value + 1); }, "outline")}
-    <div className="main-split">
-      <div className="darkcard" style={{ padding: 30 }}>
-        <div className="eyebrow" style={{ color: "#c4d2c0" }}>Quick study</div>
-        <h2 style={{ fontSize: 35, margin: "15px 0 8px" }}>Make every minute count.</h2>
-        <p className="muted" style={{ marginBottom: 21 }}>{summary?.access.plan === "premium"
-          ? "Study all flashcards, then take a context test on those words." : "Study flashcards and rate each word. Progress is saved automatically."}</p>
-        <div className="row wraprow">
-          {summary?.active ? btn("Resume session", () => execute("resume:" + summary.active, () => resumeVocabulary(summary.active)),
-            "light", { disabled: busy || !online }) : <>
-            {btn(<>5-minute session {icon("arrow", 14)}</>, () => start("mixed", 5), "light", { disabled: limited })}
-            {btn("10 minutes", () => start("mixed", 10), "", { disabled: limited || summary?.access.plan !== "premium",
-              style: { background: "#354b39", color: "white" } })}
-          </>}
-        </div>
-        {summary?.access.plan === "free" && <p className="small muted">One 5-minute session per day. 10 minutes requires Premium.</p>}
+    <section className="vocab-deck-feature vocab-feature">
+      <div className="vocab-feature-art" aria-hidden="true"><DiamondField still /></div>
+      <div className="stack daily-deck">
+        <p className="small muted">Daily Deck</p>
+        <h2>Build your <span>vocabulary.</span></h2>
+        <p className="muted">Learn the meaning, then put it into context.</p>
+        {summary?.active ? <>
+          <p className="muted">Continue your saved session.</p>
+          {btn("Resume session", () => execute("resume:" + summary.active, () => resumeVocabulary(summary.active)),
+            "primary", { disabled: busy || !online })}
+        </> : <>
+          <fieldset className="deck-time-field">
+            <legend>Session length</legend>
+            <div className="deck-options">
+              {([5, 10] as const).map((value) => <label key={value} className="deck-option">
+                <input type="radio" name="deck-length" checked={(premium ? minutes : 5) === value}
+                  onChange={() => setMinutes(value)} disabled={busy || (value === 10 && !premium)} />{value} minutes
+              </label>)}
+            </div>
+          </fieldset>
+          <fieldset className="deck-mode-field">
+            <legend>Study mode</legend>
+            <div className="deck-options">
+              {modes.map(([value, title]) => <label key={value} className="deck-option">
+                <input type="radio" name="deck-mode" checked={mode === value} onChange={() => setMode(value)}
+                  disabled={busy || (!premium && value === "context")} />{title}
+              </label>)}
+            </div>
+          </fieldset>
+          {mode === "context" && premium && <fieldset>
+            <legend>Word progress</legend>
+            {practiceCounts && <div className="deck-options">
+              <label className="deck-option"><input type="checkbox" checked={practiceStates === null} disabled={busy}
+                onChange={(event) => onPracticeStates(event.target.checked ? null : [])} />All
+                ({Object.values(practiceCounts).reduce((sum, count) => sum + count, 0)})</label>
+              {vocabularyPracticeStates.map((state) => <label key={state} className="deck-option">
+                <input type="checkbox" checked={practiceStates?.includes(state) ?? false} disabled={busy}
+                  onChange={(event) => onPracticeStates(event.target.checked ? [...(practiceStates ?? []), state] :
+                    (practiceStates ?? []).filter((selected) => selected !== state))} />
+                {practiceLabels[state]} ({practiceCounts[state]})
+              </label>)}
+            </div>}
+            {practiceCountsError && <div className="row wraprow">
+              <p role="alert">Word filters could not be loaded.</p>
+              {btn("Retry filters", () => setReload((value) => value + 1), "outline smallbtn")}
+              {practiceStates !== null && btn("Use all words", () => onPracticeStates(null), "outline smallbtn")}
+            </div>}
+            {!practiceCounts && !practiceCountsError && <p role="status">Loading word counts…</p>}
+            {practiceCounts && <p role="status" className="small muted">{eligible} eligible words
+              {eligible === 0 && ". Choose another progress filter."}</p>}
+          </fieldset>}
+          {mode === "mixed" && <p className="muted">{premium ? "Study every flashcard before taking the context test." :
+            "Study flashcards and rate your recall."}</p>}
+          {mode === "review" && <p className="muted">Revisit words due for review.</p>}
+          {summary?.access.plan === "free" && <p className="small muted">Free sessions use flashcards. Practice and 10-minute sessions require Premium.</p>}
+          {btn("Start session", () => start(mode, premium ? minutes : 5), "primary", {
+            disabled: limited || (!premium && mode === "context") || (mode === "review" && summary?.due === 0) || noPracticeMatches,
+          })}
+        </>}
         {outOfQuota && !summary?.active && <p className="small muted">Daily session used. {rule.resetAt ?
           "Resets " + new Date(rule.resetAt).toLocaleString() : ""}</p>}
       </div>
-      <div className="card">
-        <div className="row between"><h3>Vocabulary progress</h3>{summary && tag(summary.mastered + " mastered", "good")}</div>
-        <div className="metric">{summary ? summary.learned : "—"} <small>/ {summary ? summary.available : "—"} known or learned</small></div>
-        {summary && bar(percent(summary.learned, summary.available), true)}
-        <div className="line" />
-        <div className="row between"><span className="muted">New words</span><b>{summary?.newWords ?? "—"}</b></div>
-        <div className="row between" style={{ marginTop: 10 }}><span className="muted">Needs review</span><b>{summary?.due ?? "—"}</b></div>
-      </div>
-    </div>
-    <section className="section">
-      <div className="sectionhead"><h2>Practice your way</h2></div>
-      <div className="grid3">
-        {modes.map(([image, title, description, mode]) => <div className="card" key={mode}>
-          <div className="iconbox">{icon(image, 22)}</div>
-          <h3 style={{ margin: "16px 0 9px" }}>{title}</h3>
-          <p className="muted small" style={{ minHeight: 44, marginBottom: 18 }}>{mode === "context" &&
-            (summary?.access.plan === "premium" ? "Study the cards before taking the final context test." : "Available with Premium.") || description}</p>
-          {btn(<>Start {icon("arrow", 14)}</>, () => start(mode, 5), "outline",
-            { disabled: limited || (mode === "review" && summary?.due === 0) ||
-              (mode === "context" && summary?.access.plan !== "premium"), "aria-label": "Start " + title })}
-        </div>)}
-      </div>
+      <div className="vocab-deck-art" aria-hidden="true"><div className="deck-preview">
+        <span className="deck-diamond">◆</span><strong>{library?.items[0]?.term ?? "Vocabulary"}</strong>
+        <small>One word at a time.</small>
+      </div></div>
     </section>
-    <section className="section">
-      <div className="sectionhead"><h2>Word library</h2></div>
-      <div className="card tablewrap">
-        <div className="row wraprow">
-          <label>Search <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} /></label>
-          <label><input type="checkbox" checked={dueOnly} onChange={(event) => setDueOnly(event.target.checked)} /> Needs review</label>
+    <section className="vocab-figures" aria-label="Vocabulary progress">
+      <div><b>{summary?.learned ?? "—"}</b><span>Learned</span></div>
+      <div><b>{summary?.due ?? "—"}</b><span>Due</span></div>
+      <div><b>{summary?.newWords ?? "—"}</b><span>New</span></div>
+    </section>
+    <section className="vocab-library">
+      <div className="vocab-library-head">
+        <h2>Word library</h2>
+        <div className="vocab-library-controls">
+          <input type="search" aria-label="Search" placeholder="Search words" value={search}
+            onChange={(event) => setSearch(event.target.value)} maxLength={100} />
+          <select aria-label="Word progress" value={dueOnly ? "due" : ""} onChange={(event) => setDueOnly(event.target.value === "due")}>
+            <option value="">All words</option><option value="due">Needs review</option>
+          </select>
         </div>
+      </div>
         {libraryError && <p role="alert">{libraryError} {btn("Reload library", () => setReload((n) => n + 1), "outline smallbtn")}</p>}
-        {library?.items.length ? <table><thead><tr><th>Word</th><th>Level</th><th>Progress</th></tr></thead>
-          <tbody>{library.items.map((word) => <tr key={word.id}>
-            <td><b>{word.term}</b></td><td>{word.level}</td><td>{tag(word.state, word.state === "Known" || word.state === "Learned" ? "good" : "")}
-              {word.mastered && tag("Mastered", "good")}</td>
-          </tr>)}</tbody></table> :
+        {library?.items.length ? <ul className="vocab-word-list">{library.items.map((word) => <li className="vocab-word-row" key={word.id}>
+          <strong>{word.term}</strong><span className="word-definition">{word.level}</span>
+          <div className="word-status">{tag(word.state, word.state === "Known" || word.state === "Learned" ? "good" : "")}
+            {word.mastered && tag("Mastered", "good")}</div>
+        </li>)}</ul> :
           !libraryError && <p className="muted" role="status">{library ? "No accessible words match these filters." : "Loading words…"}</p>}
         {library?.next && btn("Load more", loadMore, "outline", { disabled: more })}
-      </div>
     </section>
   </div>;
 }

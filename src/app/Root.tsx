@@ -4,7 +4,6 @@ import { WorkspaceEntry } from "./WorkspaceEntry";
 import type { Page } from "../domain/types";
 import { navigateWorkspace, readWorkspaceRoute, studentHref, studentSections, useWorkspaceAddress, workspaceHome } from "./workspaceRoutes";
 
-/** Marketing and application are separate React surfaces; the workspace is not redesigned. */
 export function Root() {
   const address = useWorkspaceAddress();
   const route = readWorkspaceRoute(new URL(address, window.location.origin));

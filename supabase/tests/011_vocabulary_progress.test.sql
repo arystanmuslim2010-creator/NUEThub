@@ -243,6 +243,9 @@ select is(nuet_api.get_analytics()#>>'{data,practice,total}','31','every complet
 select is(nuet_api.get_analytics()#>>'{data,practice,firstAccuracy}','50','a new semantic epoch has independent first evidence');
 select is(nuet_api.get_dashboard()#>>'{data,daily,completed}','1','daily goal counts distinct questions');
 select is(nuet_api.get_analytics()#>>'{data,daily,6,checked}','31','the current service day bucket counts all checked attempts');
+select is(nuet_api.get_analytics()#>>'{data,daily,6,first_count}','2','Daily accuracy counts each semantic epoch once');
+select is(nuet_api.get_analytics()#>>'{data,daily,6,first_correct}','1','Daily accuracy excludes retry outcomes');
+select is(nuet_api.get_analytics()#>>'{data,daily,5,first_count}','0','A day without evidence is available as a chart gap');
 select is(nuet_api.get_analytics()#>>'{data,daily,5,checked}','0','the previous service day bucket remains empty');
 select is(nuet_api.get_analytics(7,kind=>'fixed')#>'{data,practice,firstAccuracy}','null'::jsonb,
   'mode filters do not create evidence');

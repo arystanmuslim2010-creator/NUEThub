@@ -6,7 +6,7 @@ import { stagingQa } from "./staging-qa.mjs";
 const staging = process.argv[2] === "--staging";
 const qa = staging ? await stagingQa() : await localQa();
 const create = staging ? qa.account : qa.makeAccount;
-const app = staging ? "http://127.0.0.1:55173" : "http://127.0.0.1:55174";
+const app = staging ? "http://127.0.0.1:55173" : process.env.NUETHUB_TEST_APP ?? "http://127.0.0.1:55174";
 const out = "coverage/t13-students";
 const browser = await browserQa();
 const request = () => ({ request_id: crypto.randomUUID() });
@@ -22,7 +22,8 @@ async function enroll(fixture) {
 }
 
 async function authenticate(workspace, secret) {
-  await workspace.nav.getByRole("button", { name: "Settings" }).click();
+  await workspace.go("Settings");
+  await workspace.button("Security").click();
   await workspace.button("Set up or verify authenticator").click();
   await workspace.page.getByLabel("Authenticator code").fill(otp(secret));
   await workspace.button("Verify").click();
@@ -30,7 +31,7 @@ async function authenticate(workspace, secret) {
 }
 
 async function openStudents(workspace) {
-  await workspace.nav.getByRole("button", { name: "Students" }).click();
+  await workspace.go("Students");
   await workspace.page.getByLabel("Support reason").fill(purpose);
   await workspace.page.getByLabel("Search by name or email").fill(student.email.toUpperCase());
 }
@@ -54,7 +55,7 @@ try {
   const adminSecret = await enroll(admin);
   const ownerSecret = await enroll(owner);
   const ownerPage = await workspacePage(browser, app, owner, 1440, 900);
-  await ownerPage.button("Admin ↗").click();
+  await ownerPage.button("Admin").click();
   await openStudents(ownerPage);
   await ownerPage.button("Find students").click();
   await ownerPage.page.getByText("Verify your admin session to open student support.").waitFor();
@@ -64,7 +65,7 @@ try {
   await ownerPage.button("Find students").click();
   await ownerPage.page.getByText(student.email, { exact: true }).waitFor();
   await ownerPage.snapshot(out + (staging ? "/stage-1440-list.png" : "/local-1440-list.png"));
-  await ownerPage.button("View profile").click();
+  await ownerPage.button("Open").click();
   const profile = ownerPage.page.getByRole("dialog", { name: "Student profile" });
   await profile.getByText("Learning progress").waitFor();
   const before = rpcData(await owner.client.rpc("admin_get_student", { target_account_id: student.id, purpose })).progress;
@@ -82,12 +83,12 @@ try {
   assert.deepEqual(record.progress, before);
 
   const adminPage = await workspacePage(browser, app, admin, 390, 900);
-  await adminPage.button("Admin ↗").click();
+  await adminPage.button("Admin").click();
   await authenticate(adminPage, adminSecret);
   await openStudents(adminPage);
   await adminPage.page.getByLabel("Plan", { exact: true }).selectOption("premium");
   await adminPage.button("Find students").click();
-  await adminPage.button("View profile").click();
+  await adminPage.button("Open").click();
   const mobileProfile = adminPage.page.getByRole("dialog", { name: "Student profile" });
   await mobileProfile.getByText("Learning progress").waitFor();
   assert.equal(await mobileProfile.evaluate((dialog) => dialog.scrollTop), 0, "Profile opens at the top on mobile");
