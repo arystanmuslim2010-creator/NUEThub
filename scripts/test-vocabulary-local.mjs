@@ -168,7 +168,7 @@ try {
   assert.equal((await call(premium,"vocab_summary")).mastered,0);
   report.phasedTest=true;
   await paid.go("Analytics");
-  await paid.page.getByRole("combobox",{name:/Period/}).selectOption("30");
+  await paid.button("30 days").click();
   await paid.page.locator(".tag").filter({hasText:"Last 30 days"}).waitFor();
   assert.equal((await call(premium,"get_analytics",{period:30})).days,30);
   await paid.snapshot(output+"/1440-analytics.png");
@@ -179,7 +179,7 @@ try {
   const tablet=await workspacePage(browser,app,free,768,950);
   await tablet.page.locator("html.dark").waitFor();
   await tablet.go("Vocabulary");
-  await tablet.page.getByText(freeTerm,{exact:true}).waitFor();
+  await tablet.page.getByRole("row").getByText(freeTerm,{exact:true}).waitFor();
   await tablet.page.locator("tbody").getByText("Known",{exact:true}).waitFor();
   await tablet.page.locator("tbody").getByText("Still learning",{exact:true}).waitFor();
   await tablet.snapshot(output+"/768-vocabulary-dark.png");
