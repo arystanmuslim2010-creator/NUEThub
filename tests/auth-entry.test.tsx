@@ -5,10 +5,10 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AuthEntry } from "../src/app/AuthEntry";
 
-const { requestRecovery } = vi.hoisted(() => ({ requestRecovery: vi.fn() }));
+const { requestRecovery, requestConfirmation } = vi.hoisted(() => ({ requestRecovery: vi.fn(), requestConfirmation: vi.fn() }));
 vi.mock("../src/services/supabase/client", () => ({
   authRedirect: () => "http://127.0.0.1:55173/workspace/auth/callback",
-  supabase: { auth: { resetPasswordForEmail: requestRecovery } },
+  supabase: { auth: { resetPasswordForEmail: requestRecovery, resend: requestConfirmation } },
 }));
 
 it("explains an email rate limit without retrying or claiming a recovery link was sent", async () => {
@@ -33,6 +33,29 @@ it("explains an email rate limit without retrying or claiming a recovery link wa
       "The email sending limit was reached. Wait before requesting another email.",
     );
     expect(host.querySelector('[role="status"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("requests a fresh signup confirmation with the normal callback", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  requestConfirmation.mockResolvedValue({ error: null });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<AuthEntry recovery={false} onRecovered={() => {}} callbackError="" initialMode="resend" />));
+    expect(host.querySelector("input[type=password]")).toBeNull();
+    host.querySelector<HTMLInputElement>("input[name=email]")!.value = "learner@example.invalid";
+    await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    expect(requestConfirmation).toHaveBeenCalledExactlyOnceWith({
+      type: "signup", email: "learner@example.invalid",
+      options: { emailRedirectTo: "http://127.0.0.1:55173/workspace/auth/callback" },
+    });
+    expect(host.querySelector('[role="status"]')?.textContent).toMatch(/If this address still needs confirmation/);
   } finally {
     await act(async () => root.unmount());
     host.remove();

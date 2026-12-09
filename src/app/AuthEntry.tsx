@@ -1,30 +1,36 @@
 import { useState, type FormEvent } from "react";
-import { isAuthApiError } from "@supabase/supabase-js";
-import { authRedirect, supabase } from "../services/supabase/client";
+import { isAuthApiError, type Session } from "@supabase/supabase-js";
+import { authRedirect, supabase, updateRecoveryPassword } from "../services/supabase/client";
 import { rememberAuthDestination } from "./workspaceRoutes";
 
-type AuthMode = "login" | "signup" | "reset" | "recovery";
+type AuthMode = "login" | "signup" | "reset" | "resend" | "recovery";
 
 const headings: Record<AuthMode, string> = {
   login: "Sign in",
   signup: "Create your account",
   reset: "Reset your password",
+  resend: "Resend confirmation",
   recovery: "Choose a new password",
 };
 
-export function AuthEntry({ recovery, onRecovered, callbackError }: {
+export function AuthEntry({ recovery, onRecovered, callbackError, initialMode = "login", initialNotice = "", currentRecovery }: {
   recovery: boolean;
   onRecovered: () => void;
   callbackError: string;
+  initialMode?: "login" | "resend";
+  initialNotice?: string;
+  currentRecovery?: () => Promise<Session | null>;
 }) {
-  const [mode, setMode] = useState<AuthMode>("login");
-  const [notice, setNotice] = useState("");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [emailAddress, setEmailAddress] = useState("");
+  const [offerResend, setOfferResend] = useState(Boolean(callbackError));
+  const [notice, setNotice] = useState(initialNotice);
   const [error, setError] = useState(callbackError);
   const [busy, setBusy] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [verificationFactor, setVerificationFactor] = useState<string | null>(null);
   const action = recovery ? "recovery" : mode;
-  const showPassword = action !== "reset";
+  const showPassword = action !== "reset" && action !== "resend";
 
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -41,8 +47,13 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
     try {
       await operation();
     } catch (cause) {
-      if (isAuthApiError(cause) && cause.code === "over_email_send_rate_limit") {
-        setError("The email sending limit was reached. Wait before requesting another email.");
+      if (isAuthApiError(cause) && (cause.status === 429 || cause.code === "over_email_send_rate_limit")) {
+        setError(cause.code === "over_email_send_rate_limit"
+          ? "The email sending limit was reached. Wait before requesting another email."
+          : "Too many requests. Wait a moment and try again.");
+      } else if (isAuthApiError(cause) && cause.code === "email_not_confirmed") {
+        setOfferResend(true);
+        setError("Confirm your email before signing in. You can request a new confirmation link.");
       } else {
         setError(cause instanceof Error ? cause.message : "Sign-in is temporarily unavailable.");
       }
@@ -57,6 +68,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
     if (!client) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
+    if (email) setEmailAddress(email);
     const password = String(form.get("password") ?? "");
     const otp = String(form.get("code") ?? "").trim();
     void run(async () => {
@@ -72,7 +84,15 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
             email, password, options: { emailRedirectTo: authRedirect() },
           });
           if (error) throw error;
+          setOfferResend(true);
           setNotice("Check your email for the confirmation link.");
+          break;
+        }
+        case "resend": {
+          rememberAuthDestination();
+          const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirect() } });
+          if (error) throw error;
+          setNotice("If this address still needs confirmation, a new link is on its way.");
           break;
         }
         case "reset": {
@@ -86,12 +106,16 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
         }
         case "recovery": {
           if (verificationFactor) {
+            if (!await currentRecovery?.()) throw new Error("Your recovery session has changed. Request a new recovery link.");
             const { error } = await client.auth.mfa.challengeAndVerify({ factorId: verificationFactor, code: otp });
             if (error) throw new Error("That verification code could not be accepted.");
             setVerificationFactor(null);
           }
-          const { error } = await client.auth.updateUser({ password });
+          const session = await currentRecovery?.();
+          if (!session) throw new Error("Your recovery session has changed. Request a new recovery link.");
+          const error = await updateRecoveryPassword(session, password);
           if (error?.code === "insufficient_aal") {
+            if (!await currentRecovery?.()) throw new Error("Your recovery session has changed. Request a new recovery link.");
             const factors = await client.auth.mfa.listFactors();
             const totp = factors.data?.totp[0];
             if (!totp) throw new Error("Complete verification with your registered authenticator.");
@@ -100,10 +124,11 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
             return;
           }
           if (error) throw error;
-          const signOut = await client.auth.signOut({ scope: "local" });
-          if (signOut.error) throw new Error("Password changed. Sign out and sign in again to continue.");
+          if (await currentRecovery?.()) {
+            const signOut = await client.auth.signOut({ scope: "local" });
+            if (signOut.error) throw new Error("Password changed. Sign out and sign in again to continue.");
+          }
           onRecovered();
-          setNotice("Password changed. Sign in again to continue.");
           break;
         }
       }
@@ -122,7 +147,7 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                 void run(async () => {
                   rememberAuthDestination();
                   const { error } = await supabase.auth.signInWithOAuth({
-                    provider: "google", options: { redirectTo: authRedirect() },
+                    provider: "google", options: { redirectTo: authRedirect(), queryParams: { prompt: "select_account" } },
                   });
                   if (error) throw error;
                 });
@@ -137,11 +162,11 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
               </button>
               <p className="auth-divider"><span>or use email</span></p>
             </>}
-            <form className="stack" onSubmit={submit}>
+            <form className="stack" key={action} onSubmit={submit}>
               {!recovery && (
                 <label className="field">
                   <span>Email</span>
-                  <input name="email" type="email" autoComplete="email" placeholder="student@example.com" required />
+                  <input name="email" type="email" autoComplete="email" placeholder="student@example.com" defaultValue={emailAddress} required />
                 </label>
               )}
               {showPassword && (
@@ -185,6 +210,9 @@ export function AuthEntry({ recovery, onRecovered, callbackError }: {
                 </button>
               </p>
             )}
+            {!recovery && action !== "resend" && offerResend && <div>
+              <button className="auth-link" type="button" disabled={busy} onClick={() => changeMode("resend")}>Resend confirmation</button>
+            </div>}
           </>
         )}
         {notice && <p role="status">{notice}</p>}

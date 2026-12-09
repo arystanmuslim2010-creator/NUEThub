@@ -10,6 +10,7 @@ const stacks = {
   recovery: { database: "nuethub-recovery-rr", port: 55521 },
   final: { database: "nuethub-recovery-qa-final", port: 55621 },
   regression: { database: "nuethub-recovery-regression", port: 55721 },
+  auth: { database: "nuethub-auth-qa", port: 55821 },
 };
 const stack = stacks[process.env.NUETHUB_QA_ISOLATE ?? "local"];
 assert(stack, "Choose a supported loopback QA stack");

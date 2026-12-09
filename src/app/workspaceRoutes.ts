@@ -30,11 +30,12 @@ export type WorkspaceRoute = ({ area: "student" } & StudentDestination)
 const notification = "nuethub:navigation";
 const identifier = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const callbackPath = "/workspace/auth/callback";
+export const confirmationPath = "/workspace/auth/confirm";
 export const workspaceHome = "/#workspace";
 
 export function readWorkspaceRoute(address: URL): WorkspaceRoute | null {
   const path = address.pathname.replace(/\/$/, "") || "/";
-  if (path === "/workspace" || (path === "/" && address.hash === "#workspace") || path === callbackPath) {
+  if (path === "/workspace" || (path === "/" && address.hash === "#workspace") || path === callbackPath || path === confirmationPath) {
     return { area: "student", page: "dashboard" };
   }
   if (!path.startsWith("/workspace/")) return null;
@@ -104,7 +105,7 @@ const authDestinationKey = (recovering: boolean) => "nuethub:auth-destination:" 
 
 export function rememberAuthDestination(recovering = false) {
   const route = readWorkspaceRoute(new URL(window.location.href));
-  if (!route || route.area === "unknown" || window.location.pathname === callbackPath) return;
+  if (!route || route.area === "unknown" || [callbackPath, confirmationPath].includes(window.location.pathname)) return;
   const target = route.area === "admin" ? adminHref(route.tab, route.draft, route.pathId) : studentHref(route);
   try { localStorage.setItem(authDestinationKey(recovering), JSON.stringify({ target, saved: Date.now() })); }
   catch { /* Sign-in can still proceed when browser storage is unavailable. */ }
@@ -117,7 +118,7 @@ export function takeAuthDestination(recovering: boolean) {
     localStorage.removeItem(key);
     if (!stored) return workspaceHome;
     const { target, saved } = JSON.parse(stored);
-    if (typeof target !== "string" || !target.startsWith("/workspace/") || target === callbackPath ||
+    if (typeof target !== "string" || !target.startsWith("/workspace/") || [callbackPath, confirmationPath].includes(target) ||
       !Number.isFinite(saved) || saved > Date.now() || Date.now() - saved > 60 * 60_000) return workspaceHome;
     const route = readWorkspaceRoute(new URL(target, window.location.origin));
     if (route && route.area !== "unknown") return route.area === "admin" ? adminHref(route.tab) : studentHref(route);

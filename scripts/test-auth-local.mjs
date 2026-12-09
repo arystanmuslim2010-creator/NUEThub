@@ -4,9 +4,11 @@ import { createHmac } from "node:crypto";
 import { promisify } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 
-const api = "http://127.0.0.1:55421";
-const mailpit = "http://127.0.0.1:55424";
-const redirect = "http://127.0.0.1:5173/workspace/auth/callback";
+const isolate = process.env.NUETHUB_QA_ISOLATE === "auth";
+const api = "http://127.0.0.1:" + (isolate ? 55821 : 55421);
+const mailpit = "http://127.0.0.1:" + (isolate ? 55824 : 55424);
+const redirect = "http://127.0.0.1:" + (isolate ? 55208 : 5173) + "/workspace/auth/callback";
+const database = isolate ? "supabase_db_nuethub-auth-qa" : "supabase_db_nuethub-local";
 const key = process.env.NUETHUB_TEST_PUBLISHABLE_KEY;
 assert(key, "Set NUETHUB_TEST_PUBLISHABLE_KEY to the local publishable key");
 
@@ -32,6 +34,10 @@ async function emailCode(address, mode) {
       const links = (HTML + " " + Text).replaceAll("&amp;", "&").match(/https?:\/\/[^\s"'<>]+/g) ?? [];
       for (const href of links) {
         const verify = new URL(href);
+        if (mode === "signup" && verify.origin === new URL(redirect).origin && verify.pathname === "/workspace/auth/confirm") {
+          const token = new URLSearchParams(verify.hash.slice(1)).get("token_hash");
+          if (token) return { token };
+        }
         if (verify.origin !== api || verify.pathname !== "/auth/v1/verify" || verify.searchParams.get("type") !== type) continue;
         const result = await fetch(verify, { redirect: "manual" });
         assert.equal(result.status, 303, "Auth email verification did not issue a redirect");
@@ -39,7 +45,7 @@ async function emailCode(address, mode) {
         assert.equal(target.origin + target.pathname, redirect, "Unexpected callback address");
         const code = target.searchParams.get("code");
         assert(code, "Confirmation redirect did not contain a PKCE code");
-        return code;
+        return { code };
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
@@ -60,9 +66,15 @@ assert.equal(signup.data.session, null, "Unverified address obtained a session")
 const unverified = await b.auth.signInWithPassword({ email: address, password });
 assert.equal(unverified.error?.code, "email_not_confirmed");
 
-const confirmCode = await emailCode(address, "signup");
-const confirmation = await a.auth.exchangeCodeForSession(confirmCode);
-assert.equal(confirmation.error?.code, undefined, "Confirmation PKCE exchange failed");
+const confirmLink = await emailCode(address, "signup");
+if (confirmLink.token) {
+  const verified = await b.auth.verifyOtp({ type: "signup", token_hash: confirmLink.token });
+  assert.equal(verified.error, null, "Explicit email confirmation failed");
+  await b.auth.signOut({ scope: "local" });
+}
+const confirmation = confirmLink.token ? await a.auth.signInWithPassword({ email: address, password })
+  : await a.auth.exchangeCodeForSession(confirmLink.code);
+assert.equal(confirmation.error?.code, undefined, "Sign-in after confirmation failed");
 const user = confirmation.data.user;
 assert(user?.email_confirmed_at, "Auth user has no verified email timestamp");
 const bootstrap = await a.rpc("account_bootstrap", { request_id: crypto.randomUUID() });
@@ -75,16 +87,16 @@ const claims = JSON.parse(Buffer.from(staleToken.split(".")[1], "base64url").toS
 assert.equal(claims.sub, user.id);
 assert.match(claims.session_id, /^[0-9a-f-]{36}$/);
 const docker = promisify(execFile);
-const { stdout: port } = await docker("docker", ["--context", "desktop-linux", "port", "supabase_db_nuethub-local", "5432/tcp"]);
-assert.match(port, /:55422\b/, "Quota test needs the local NUEThub database");
-const localSql = (query) => docker("docker", ["--context", "desktop-linux", "exec", "supabase_db_nuethub-local",
+const { stdout: port } = await docker("docker", ["--context", "desktop-linux", "port", database, "5432/tcp"]);
+assert.match(port, isolate ? /:55822\b/ : /:55422\b/, "Quota test needs the local NUEThub database");
+const localSql = (query) => docker("docker", ["--context", "desktop-linux", "exec", database,
   "psql", "-X", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atqc", query]);
 const preamble = `set role nuet_rpc_owner; set "request.jwt.claims" = '${JSON.stringify({
   sub: user.id, session_id: claims.session_id, role: "authenticated",
 })}';`;
 function reserve(count) {
   const query = preamble + `select nuet_private.reserve_quota('bank', array(select gen_random_uuid() from generate_series(1,${count})), null);`;
-  return docker("docker", ["--context", "desktop-linux", "exec", "supabase_db_nuethub-local",
+  return docker("docker", ["--context", "desktop-linux", "exec", database,
     "psql", "-X", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atqc", query]);
 }
 assert.equal((await reserve(9)).stdout.trim(), "9");
@@ -223,7 +235,7 @@ assert.equal((await stale.json()).error?.code, "UNAUTHENTICATED", "Logged-out to
 
 const recovery = await a.auth.resetPasswordForEmail(address, { redirectTo: redirect + "?flow=recovery" });
 assert.equal(recovery.error?.code, undefined, "Recovery request failed");
-const recoveryCode = await emailCode(address, "recovery");
+const { code: recoveryCode } = await emailCode(address, "recovery");
 assert.equal((await a.auth.exchangeCodeForSession(recoveryCode)).error?.code, undefined, "Recovery PKCE exchange failed");
 const replacement = crypto.randomUUID() + "Aa!";
 assert.equal((await a.auth.updateUser({ password: replacement })).error?.code, undefined, "Password update failed");
