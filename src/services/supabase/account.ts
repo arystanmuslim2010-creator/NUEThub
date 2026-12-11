@@ -21,6 +21,7 @@ export interface WorkspaceAccount {
     raw_goal_correct: number | null;
     raw_goal_total: number | null;
     dark_theme: boolean;
+    timezone?: string;
     revision: number;
   };
   access: AccessInfo;
@@ -90,6 +91,7 @@ export function readAccount(envelope: Json, expectedActor: string): WorkspaceAcc
     access: readAccess(account.access),
     profile: {
       display_name, daily_goal, dark_theme, revision,
+      timezone: typeof profile.timezone === "string" ? profile.timezone : undefined,
       exam_date: typeof exam_date === "string" ? exam_date : null,
       raw_goal_correct: typeof raw_goal_correct === "number" ? raw_goal_correct : null,
       raw_goal_total: typeof raw_goal_total === "number" ? raw_goal_total : null,

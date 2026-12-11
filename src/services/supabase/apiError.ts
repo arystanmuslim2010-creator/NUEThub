@@ -1,6 +1,6 @@
 export type ApiErrorCode =
   | "UNAUTHENTICATED" | "EMAIL_UNVERIFIED" | "ACCOUNT_SUSPENDED" | "PERMISSION_DENIED"
-  | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS"
+  | "PLAN_REQUIRED" | "NOT_FOUND" | "QUOTA_EXCEEDED" | "TOO_MANY_REQUESTS" | "FREE_PREVIEW_REQUIRED"
   | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT" | "VALIDATION_ERROR"
   | "ACTIVE_SESSION" | "INSUFFICIENT_POOL" | "SESSION_CLOSED" | "ALREADY_CHECKED" | "CONFIRM_UNANSWERED"
   | "PREREQUISITE_REQUIRED" | "SECTION_CLOSED" | "REASON_REQUIRED"
@@ -13,6 +13,7 @@ const messages: Record<ApiErrorCode, string> = {
   ACCOUNT_SUSPENDED: "This account cannot access the workspace.",
   PERMISSION_DENIED: "You do not have permission to do that.",
   PLAN_REQUIRED: "Your plan does not include this feature.",
+  FREE_PREVIEW_REQUIRED: "Publish another Free preview before removing the last available preview.",
   NOT_FOUND: "That record is unavailable.",
   QUOTA_EXCEEDED: "You have reached the limit for this feature.",
   TOO_MANY_REQUESTS: "Too many requests. Wait before trying again.",

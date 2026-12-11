@@ -88,7 +88,7 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
   }
 
   return (
-    <WorkspaceDialog title={saved ? "Edit question" : "Create question"} onClose={close} busy={blocked}>
+    <WorkspaceDialog title={saved ? "Edit question" : "Create question"} onClose={close} busy={blocked} className="ad-editor-dialog">
       <form className="stack" onChange={() => setChanged(true)} onSubmit={(event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
@@ -111,6 +111,9 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
           setLocalError(cause instanceof Error ? cause.message : "Check your draft.");
         }
       }}>
+        <div className="ad-editor-layout">
+        <aside className="ad-inspector ad-surface stack" aria-labelledby="question-classification">
+        <h3 id="question-classification">Classification</h3>
         <div className="grid2">
           <label className="field">Subject
             <select value={subject} onChange={(event) => { setSubject(event.currentTarget.value); setTopic(""); }} required>
@@ -130,6 +133,18 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
             {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.title}</option>)}
           </select>
         </label>
+        <label className="field">Access
+          <select name="access" defaultValue={saved?.access_tier ?? "free"}>
+            <option value="free">Free eligible</option><option value="premium">Premium</option>
+          </select>
+        </label>
+        <h3>Source &amp; permissions</h3>
+        <QuestionProvenance saved={saved} />
+        <label className="row"><input name="rights" type="checkbox" style={{ width: "auto" }}
+          defaultChecked={saved?.rights_confirmed} /> I confirm the content rights.</label>
+        </aside>
+        <section className="ad-question-content ad-surface stack" aria-labelledby="question-content-heading">
+        <h3 id="question-content-heading">Question content</h3>
         <BlockField label="Prompt" input={prompt} onChange={setPrompt} />
         <div className="grid2">
           {options.map((option, index) => <BlockField key={option.id} label={"Option " + String.fromCharCode(65 + index)}
@@ -180,16 +195,8 @@ export function QuestionDraftEditor({ taxonomy, saved, snapshotId, busy, error, 
           }, "outline smallbtn", { type: "button", disabled: blocked })}
         </div>
         {preview && <div className="notice"><QuestionContent blocks={preview} loadAsset={loadAsset.current} /></div>}
-        <div className="grid2">
-          <QuestionProvenance saved={saved} />
+        </section>
         </div>
-        <label className="field">Access
-          <select name="access" defaultValue={saved?.access_tier ?? "free"}>
-            <option value="free">Free eligible</option><option value="premium">Premium</option>
-          </select>
-        </label>
-        <label className="row"><input name="rights" type="checkbox" style={{ width: "auto" }}
-          defaultChecked={saved?.rights_confirmed} /> I confirm the content rights.</label>
         {(localError || error) && <p role="alert">{localError || error}</p>}
         <div className="row between">
           {btn("Cancel", close, "outline", { type: "button", disabled: blocked })}

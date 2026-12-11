@@ -7,3 +7,8 @@ coverage/
 .supabase/
 supabase/.branches/
 supabase/.temp/
+src/assets/nuethub-owner-logo.webp
+/public/auth-assets/nuethub-logo.png
+docs/redesign/evidence/owner/
+/NUEThub_Redesign_Handoff/
+/design-handoff/

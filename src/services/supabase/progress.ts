@@ -75,7 +75,9 @@ export async function getAnalytics(filters: RpcArgs<"get_analytics">, signal?: A
     }),
     daily: list(row.daily, (element) => {
       const entry = fields(element);
-      return { date: valueText(entry.day), checked: number(entry.checked) };
+      return { date: valueText(entry.day), checked: number(entry.checked),
+        firstCount: entry.first_count === undefined ? null : number(entry.first_count),
+        firstCorrect: entry.first_correct === undefined ? null : number(entry.first_correct) };
     }),
     mocks: mocks(row.mocks), vocabulary: vocabulary(row.vocab),
   };

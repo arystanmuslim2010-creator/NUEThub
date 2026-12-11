@@ -121,10 +121,11 @@ describe("bank and exam", () => {
 });
 it("renders actual React component trees, including bank rows and adaptive switch", () => {
   expect(renderToStaticMarkup(<Dashboard name="Learner" navigate={vi.fn()} />)).toContain(
-    "Prepare with purpose.",
+    "Welcome, Learner",
   );
   expect(renderToStaticMarkup(<PracticePath />)).toContain('role="switch"');
-  expect(renderToStaticMarkup(<QuestionBank />)).toContain("54 questions");
+  const bankMarkup = new DOMParser().parseFromString(renderToStaticMarkup(<QuestionBank />), "text/html");
+  expect(bankMarkup.querySelector(".index-count")?.textContent).toBe("54 questions");
   const adminMarkup = renderToStaticMarkup(adminBank());
   expect(adminMarkup).toContain("<tbody>");
   expect(adminMarkup).toContain("B0-01");

@@ -1,7 +1,15 @@
 import { rpc } from "./rpc";
+import { contentFields } from "./content";
 
 export type StudentPlan = "free" | "premium";
 export type SupportQuery = { purpose: string; search: string; plan_filter?: StudentPlan };
+export type StudentSummary = { total: number; premium: number };
+
+export async function getStudentSummary(signal?: AbortSignal): Promise<StudentSummary> {
+  const { total, premium } = contentFields(await rpc("admin_student_summary", {}, signal));
+  if (typeof total !== "number" || typeof premium !== "number") throw new Error("Invalid student summary.");
+  return { total, premium };
+}
 
 type StudentRow = { id: string; name: string; email: string | null; plan: StudentPlan; status: "active" | "suspended" };
 

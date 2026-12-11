@@ -61,6 +61,7 @@ export async function getEditorialPaths(pathId?: string, signal?: AbortSignal) {
       return {
         id: id(row.id), status: text(row.status), revision: number(row.change_revision),
         title: text(version.title), description: text(version.description), thresholdBp: number(version.threshold_bp),
+        version: number(version.version_no), draft: typeof row.draft_version_id === "string",
         tier: version.access_tier === "free" ? "free" : "premium",
         questionIds: entries(row.question_ids).map(id),
       };

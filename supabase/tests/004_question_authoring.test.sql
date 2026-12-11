@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(20);
+select plan(26);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('b0000000-0000-4000-8000-000000000001', 'test-content-editor@example.invalid', now()),
@@ -40,6 +40,10 @@ select ok(not has_function_privilege('anon', 'nuet_api.admin_get_draft(uuid,uuid
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"b0000000-0000-4000-8000-000000000002","session_id":"b1000000-0000-4000-8000-000000000002","role":"authenticated","user_metadata":{"role":"editor"}}';
 select is(nuet_api.admin_taxonomy_list() #>> '{error,code}', 'PERMISSION_DENIED', 'student cannot get staff taxonomy');
+select is(nuet_api.admin_bank_catalog() #>> '{error,code}', 'PERMISSION_DENIED', 'student cannot list the editorial bank');
+select is(nuet_api.admin_media_catalog('word') #>> '{error,code}', 'PERMISSION_DENIED', 'student cannot list unpublished vocabulary');
+select ok(not has_function_privilege('anon', 'nuet_api.admin_media_catalog(text,uuid,text,text,text,uuid)', 'EXECUTE'),
+  'anonymous role cannot use the editorial catalogue');
 select is(nuet_api.admin_create_question('bank', current_setting('fixture.content_draft')::jsonb,
   'b7000000-0000-4000-8000-000000000001') #>> '{error,code}', 'PERMISSION_DENIED', 'student cannot write using forged metadata');
 
@@ -56,6 +60,12 @@ select is(nuet_api.admin_create_question('bank', current_setting('fixture.conten
 select set_config('fixture.content_create', nuet_api.admin_create_question('bank', current_setting('fixture.content_draft')::jsonb,
   'b7000000-0000-4000-8000-000000000013')::text, true) is not null as fixture_created;
 select is(current_setting('fixture.content_create')::jsonb #>> '{data,status}', 'draft', 'editor creates a real bank draft');
+select is(nuet_api.admin_bank_catalog(search_text => 'synthetic authoring prompt', status_filter => 'draft') #>> '{data,total}',
+  '1', 'editorial search filters the full bank by prompt before pagination');
+select is(nuet_api.admin_bank_catalog(search_text => 'synthetic authoring prompt', status_filter => 'published') #>> '{data,total}',
+  '0', 'the status filter excludes an unpublished question');
+select ok(not ((nuet_api.admin_bank_catalog(search_text => 'synthetic authoring prompt') #> '{data,items,0}') ? 'correct_option_id'),
+  'the editorial catalogue omits answer keys');
 select is(nuet_api.admin_create_question('bank', current_setting('fixture.content_draft')::jsonb,
   'b7000000-0000-4000-8000-000000000013')->'data', current_setting('fixture.content_create')::jsonb->'data',
   'create retry returns the same version and number');

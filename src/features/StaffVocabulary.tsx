@@ -1,3 +1,6 @@
+import { AdminRowActions } from "./AdminRowActions";
+import { AdminCatalogFilters } from "./AdminCatalogFilters";
+import type { CatalogFilters } from "../services/supabase/editorial";
 import { PublicationReason } from "../components/PublicationReason";
 import { publishContent } from "../services/supabase/publication";
 import { useEffect, useRef, useState } from "react";
@@ -44,8 +47,9 @@ function ContextField({ label, value, multiline, onChange }: {
   </label>;
 }
 
-export function StaffVocabulary({ publisher }: { publisher: boolean }) {
+export function StaffVocabulary({ publisher, initialDraft }: { publisher: boolean; initialDraft?: string }) {
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof listEditorialWords>>>(null);
+  const [filters, setFilters] = useState<CatalogFilters>({});
   const [cursor, setCursor] = useState<string>(null);
   const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getBankTaxonomy>>>(null);
   const [record, setRecord] = useState<EditorialWord>(null);
@@ -63,12 +67,25 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
   const request = useRef<{ payload: string; id: string }>(null);
 
   useEffect(() => {
+    if (!initialDraft) return;
     const operation = new AbortController();
-    Promise.all([listEditorialWords(cursor ?? undefined, operation.signal), getBankTaxonomy(operation.signal)])
+    getEditorialWord(initialDraft, operation.signal).then((word) => {
+      if (operation.signal.aborted) return;
+      setRecord(word);
+      setPanel("edit");
+    }).catch((cause) => {
+      if (!operation.signal.aborted) setError(cause instanceof Error ? cause.message : "Draft could not be loaded.");
+    });
+    return () => operation.abort();
+  }, [initialDraft]);
+
+  useEffect(() => {
+    const operation = new AbortController();
+    Promise.all([listEditorialWords(cursor ?? undefined, operation.signal, filters), getBankTaxonomy(operation.signal)])
       .then(([words, terms]) => { if (!operation.signal.aborted) { setCatalog(words); setTaxonomy(terms); } })
       .catch((cause) => { if (!operation.signal.aborted) setError(cause instanceof Error ? cause.message : "Words could not be loaded."); });
     return () => operation.abort();
-  }, [cursor, reload]);
+  }, [cursor, reload, filters]);
 
   function id(payload: unknown) {
     const normalized = JSON.stringify(payload);
@@ -101,31 +118,33 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
   }
 
   return <>
-    <div className="card">
-      <div className="row between wraprow">
-        <h3>Word library</h3>
+    <div className="ad-catalog">
+      <div className="ad-head row between wraprow">
+        <h2>Word library</h2>
         <div className="row wraprow">
           {btn("Import words", () => open("import"), "outline", { disabled: busy })}
           {btn(<>Add word {icon("plus", 14)}</>, () => open("edit"), "primary", { disabled: busy })}
         </div>
       </div>
-      <div className="line" />
+      <AdminCatalogFilters label="Search words" topics={taxonomy?.topics} total={catalog?.total}
+        onSearch={(criteria) => { setCatalog(null); setCursor(null); setFilters(criteria); setError(""); }} />
       {!panel && error && <p role="alert">{error} {btn("Retry", () => { setError(""); setReload((n) => n + 1); }, "outline smallbtn")}</p>}
       {!panel && notice && <p role="status">{notice}</p>}
       {!catalog ? <p role="status">Loading words…</p> : !catalog.items.length ? <p className="muted">No words on this page.</p> :
-        <div className="tablewrap"><table>
-          <thead><tr><th>Word</th><th>Level</th><th>Access</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{catalog.items.map((word) => <tr key={word.id}>
-            <td><b>{word.term}</b></td><td>{word.level}</td><td>{word.access}</td>
+        <div className="tablewrap ad-list"><table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Word</th><th scope="col">Topic / access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody role="rowgroup">{catalog.items.map((word) => <tr role="row" key={word.id}>
+            <td><b>{word.term}</b><small className="ad-version">{word.definition}</small></td>
+            <td>{word.topic ?? "—"}<small className="ad-version">{word.level} · {word.access}</small></td>
             <td>{tag(word.status === "published" ? "Published" : word.status === "archived" ? "Archived" : "Draft",
-              word.status === "published" ? "good" : "warn")}{word.draft && word.status !== "draft" && tag("Draft revision")}</td>
-            <td><div className="row wraprow">
+              word.status === "published" ? "good" : "warn")}<small className="ad-version">{word.draft ? "Draft" : "Version"} {word.version}</small></td>
+            <td><AdminRowActions>
               {btn("Edit", () => open("edit", word), "outline smallbtn", { disabled: busy })}
               {btn("Preview", () => open("preview", word), "outline smallbtn", { disabled: busy })}
               {publisher && word.draft && btn("Publish", () => open("publish", word), "primary smallbtn", { disabled: busy })}
               {publisher && word.status === "published" &&
                 btn("Archive", () => open("archive", word), "danger smallbtn", { disabled: busy })}
-            </div></td>
+            </AdminRowActions></td>
           </tr>)}</tbody>
         </table></div>}
       <div className="row wraprow">
@@ -135,7 +154,8 @@ export function StaffVocabulary({ publisher }: { publisher: boolean }) {
     </div>
     {panel && <WorkspaceDialog title={panel === "edit" ? record ? "Edit vocabulary word" : "New vocabulary word" :
       panel === "preview" ? "Staff vocabulary preview" : panel === "import" ? "Import vocabulary" :
-        panel === "publish" ? "Publish vocabulary word" : "Archive vocabulary word"} onClose={close} busy={busy}>
+        panel === "publish" ? "Publish vocabulary word" : "Archive vocabulary word"}
+      className={panel === "edit" ? "ad-editor-dialog" : undefined} onClose={close} busy={busy}>
       {panel === "edit" && <WordForm draft={record?.draft} topics={taxonomy?.topics ?? []} busy={busy}
         onDirty={() => setDirty(true)} onSave={(draft) => run(async () => {
           await saveEditorialWord(draft, record?.revision ?? 0, id(["save", record?.id, record?.revision, draft]), record?.id);
@@ -223,7 +243,7 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
     ["term", "Word", 100], ["translation", "Translation", 500], ["definition", "Definition", 1000],
     ["source", "Source", 500], ["license", "License", 200],
   ] as const;
-  return <form className="stack" onChange={onDirty} onSubmit={(event) => {
+  return <form className="ad-editor-layout" onChange={onDirty} onSubmit={(event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const examples = String(data.get("examples")).split("\n").map((line) => line.trim()).filter(Boolean)
@@ -232,30 +252,18 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
       level: String(data.get("level")), access_tier: String(data.get("access")), topic_id: String(data.get("topic")) || null,
       rights_confirmed: data.has("rights"), contexts });
   }}>
-    {fields.map(([key, label, max]) => <label className="field" key={key}>{label}
+    <section className="ad-surface ad-question-content stack">
+    <h3>Flashcard</h3>
+    {fields.slice(0,3).map(([key, label, max]) => <label className="field" key={key}>{label}
       <input name={key} defaultValue={String(draft[key] ?? "")} maxLength={max} required />
     </label>)}
     <label className="field">Examples<textarea name="examples" defaultValue={plainText(draft.examples)} required /></label>
-    <div className="grid2">
-      <label className="field">Level<select name="level" defaultValue={String(draft.level ?? "medium")}>
-        <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
-      </select></label>
-      <label className="field">Access<select name="access" defaultValue={String(draft.access_tier ?? "premium")}>
-        <option value="free">Free</option><option value="premium">Premium</option>
-      </select></label>
-    </div>
-    <label className="field">Topic<select name="topic" defaultValue={String(draft.topic_id ?? "")}>
-      <option value="">Unclassified</option>
-      {draft.topic_id && !topics.some((topic) => topic.id === draft.topic_id) &&
-        <option value={String(draft.topic_id)}>Existing topic</option>}
-      {topics.map((topic) => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
-    </select></label>
-    <label><input type="checkbox" name="rights" defaultChecked={draft.rights_confirmed === true} /> Rights confirmed for publication</label>
+    <h3>Context practice</h3>
     {contexts.map((value, index) => {
       const context = contentFields(value);
       const options = Array.isArray(context.options) ? context.options.map(contentFields) : [];
       const patch = (key: string, value: Json) => update(index, { ...context, [key]: value });
-      return <fieldset className="card stack" key={String(options[0]?.id ?? index)}>
+      return <fieldset className="ad-context stack" key={String(options[0]?.id ?? index)}>
         <legend>Context {index + 1}</legend>
         <ContextField label="Prompt" value={context.prompt_blocks} onChange={(blocks) => patch("prompt_blocks", blocks)} />
         {options.map((option, position) => <ContextField key={String(option.id)} label={"Option " + (position + 1)} value={option.blocks}
@@ -271,5 +279,29 @@ function WordForm({ draft = {}, topics, busy, onDirty, onSave }: {
     })}
     {contexts.length < 5 && btn("Add context", () => { onDirty(); setContexts((items) => [...items, emptyContext()]); }, "outline", { type: "button" })}
     {btn("Save draft", undefined, "primary", { type: "submit", disabled: busy })}
+    </section>
+    <aside className="ad-inspector stack">
+    <div className="ad-surface stack">
+      <h3>Classification</h3>
+      <label className="field">Level<select name="level" defaultValue={String(draft.level ?? "medium")}>
+        <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+      </select></label>
+      <label className="field">Access<select name="access" defaultValue={String(draft.access_tier ?? "premium")}>
+        <option value="free">Free</option><option value="premium">Premium</option>
+      </select></label>
+    <label className="field">Topic<select name="topic" defaultValue={String(draft.topic_id ?? "")}>
+      <option value="">Unclassified</option>
+      {draft.topic_id && !topics.some((topic) => topic.id === draft.topic_id) &&
+        <option value={String(draft.topic_id)}>Existing topic</option>}
+      {topics.map((topic) => <option value={topic.id} key={topic.id}>{topic.title}</option>)}
+    </select></label>
+    </div>
+    <div className="ad-surface stack"><h3>Source &amp; permissions</h3>
+    {fields.slice(3).map(([key, label, max]) => <label className="field" key={key}>{label}
+      <input name={key} defaultValue={String(draft[key] ?? "")} maxLength={max} required />
+    </label>)}
+    <label><input type="checkbox" name="rights" defaultChecked={draft.rights_confirmed === true} /> Rights confirmed for publication</label>
+    </div>
+    </aside>
   </form>;
 }
